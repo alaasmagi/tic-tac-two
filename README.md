@@ -1,4 +1,4 @@
-# Tic-Tac-Two - an enhanced version of popular tic-tac-two game (still under active development)
+# Tic-Tac-Two - an enhanced version of popular tic-tac-two game
 
 ## Description
 
