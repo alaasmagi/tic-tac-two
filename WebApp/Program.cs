@@ -8,10 +8,10 @@ var connectionString = $"Data Source={FileHelper.BasePath}app.db";
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(connectionString));
 
-//builder.Services.AddScoped<IConfigRepository, ConfigRepositoryJson>();
-builder.Services.AddScoped<IConfigRepository, ConfigRepositoryDb>();
-//builder.Services.AddScoped<IGameRepository, GameRepositoryJson>();
-builder.Services.AddScoped<IGameRepository, GameRepositoryDb>();
+builder.Services.AddScoped<IConfigRepository, ConfigRepositoryJson>();
+//builder.Services.AddScoped<IConfigRepository, ConfigRepositoryDb>();
+builder.Services.AddScoped<IGameRepository, GameRepositoryJson>();
+//builder.Services.AddScoped<IGameRepository, GameRepositoryDb>();
 
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 builder.Services.AddSession();
