@@ -6,24 +6,29 @@ namespace GameBrain;
 public class GameWinChecker
 {
     public static void CheckForWin(Point gridCoordinates, GameState gameState)
+    {
+        gameState.CurrentStatus = GetStatus(gameState.GameBoard, gridCoordinates,
+            gameState.GameConfiguration.GridSizeAndWinCondition, gameState.CurrentStatus);
+    }
+
+    public static EGameStatus GetStatus(EGamePiece[][] board, Point gridCoordinates, int winCondition,
+        EGameStatus status = EGameStatus.UnFinished)
      {
-         var winCondition = gameState.GameConfiguration.GridSizeAndWinCondition;
-         
-         CheckRows(gridCoordinates.X, gridCoordinates.Y, gameState, winCondition);
-         if (gameState.CurrentStatus is EGameStatus.Tie or EGameStatus.OWins or EGameStatus.XWins)
+         status = CheckRows(gridCoordinates.X, gridCoordinates.Y, board, winCondition, status);
+         if (status is EGameStatus.Tie or EGameStatus.OWins or EGameStatus.XWins)
          {
-             return;
+             return status;
          }
-         
-         CheckColumns(gridCoordinates.X, gridCoordinates.Y, gameState, winCondition);
-         if (gameState.CurrentStatus is EGameStatus.Tie or EGameStatus.OWins or EGameStatus.XWins)
+
+         status = CheckColumns(gridCoordinates.X, gridCoordinates.Y, board, winCondition, status);
+         if (status is EGameStatus.Tie or EGameStatus.OWins or EGameStatus.XWins)
          {
-             return;
+             return status;
          }
-         
-         CheckDiagonals(gridCoordinates.X, gridCoordinates.Y, gameState, winCondition);
+
+         return CheckDiagonals(gridCoordinates.X, gridCoordinates.Y, board, winCondition, status);
      }
-     private static void CheckRows(int x, int y, GameState gameState, int winCon)
+     private static EGameStatus CheckRows(int x, int y, EGamePiece[][] board, int winCon, EGameStatus status)
      {
          for (var z = 0; z < winCon; z++)
          {
@@ -31,7 +36,7 @@ public class GameWinChecker
              var oCount = 0;
              for (var q = 0; q < winCon; q++)
              {
-                 switch (gameState.GameBoard[x + q][y + z])
+                 switch (board[x + q][y + z])
                  {
                      case EGamePiece.O:
                          oCount++;
@@ -43,12 +48,14 @@ public class GameWinChecker
                          break;
                  }
 
-                 IfWall(xCount, oCount, gameState, winCon);
+                 status = IfWall(xCount, oCount, status, winCon);
              }
          }
+
+         return status;
      }
 
-     private static void CheckColumns(int x, int y, GameState gameState, int winCon)
+     private static EGameStatus CheckColumns(int x, int y, EGamePiece[][] board, int winCon, EGameStatus status)
      {
          for (var z = 0; z < winCon; z++)
          {
@@ -56,7 +63,7 @@ public class GameWinChecker
              var oCount = 0;
              for (var q = 0; q < winCon; q++)
              {
-                 switch (gameState.GameBoard[x + z][y + q])
+                 switch (board[x + z][y + q])
                  {
                      case EGamePiece.O:
                          oCount++;
@@ -68,25 +75,27 @@ public class GameWinChecker
                          break;
                  }
 
-                 IfWall(xCount, oCount, gameState, winCon);
+                 status = IfWall(xCount, oCount, status, winCon);
              }
          }
+
+         return status;
      }
 
-     private static void CheckDiagonals(int x, int y, GameState gameState, int winCon)
+     private static EGameStatus CheckDiagonals(int x, int y, EGamePiece[][] board, int winCon, EGameStatus status)
      {
-         Diag1(x, y, gameState, winCon);
+         status = Diag1(x, y, board, winCon, status);
 
-         Diag2(x, y, gameState, winCon);
+         return Diag2(x, y, board, winCon, status);
      }
 
-     private static void Diag1(int x, int y, GameState gameState, int winCon)
+     private static EGameStatus Diag1(int x, int y, EGamePiece[][] board, int winCon, EGameStatus status)
      {
          var oCount = 0;
          var xCount = 0;
          for (var i = 0; i < winCon; i++)
          {
-             switch (gameState.GameBoard[x + i][y + i])
+             switch (board[x + i][y + i])
              {
                  case EGamePiece.O:
                      oCount++;
@@ -100,23 +109,25 @@ public class GameWinChecker
 
              if (xCount == winCon)
              {
-                 gameState.CurrentStatus = EGameStatus.XWins;
+                 status = EGameStatus.XWins;
              }
              else if (oCount == winCon)
              {
-                 gameState.CurrentStatus = EGameStatus.OWins;
+                 status = EGameStatus.OWins;
              }
          }
+
+         return status;
      }
 
-     private static void Diag2(int x, int y, GameState gameState, int winCon)
+     private static EGameStatus Diag2(int x, int y, EGamePiece[][] board, int winCon, EGameStatus status)
      {
          var oCount = 0;
          var xCount = 0;
          var i = 0;
          for (var j = winCon - 1; j >= 0; j--)
          {
-             switch (gameState.GameBoard[x + j][y + i])
+             switch (board[x + j][y + i])
              {
                  case EGamePiece.O:
                      oCount++;
@@ -130,34 +141,41 @@ public class GameWinChecker
 
              if (xCount == winCon)
              {
-                 gameState.CurrentStatus = EGameStatus.XWins;
+                 status = EGameStatus.XWins;
              }
              else if (oCount == winCon)
              {
-                 gameState.CurrentStatus = EGameStatus.OWins;
+                 status = EGameStatus.OWins;
              }
 
              i++;
          }
+
+         return status;
      }
 
-     private static void IfWall(int xCount, int oCount, GameState gameState, int winCon)
+     private static EGameStatus IfWall(int xCount, int oCount, EGameStatus status, int winCon)
      {
-         if (xCount == winCon && gameState.CurrentStatus != EGameStatus.OWins)
+         if (xCount == winCon && status != EGameStatus.OWins)
          {
-             gameState.CurrentStatus = EGameStatus.XWins;
+             return EGameStatus.XWins;
          }
-         else if (oCount == winCon && gameState.CurrentStatus != EGameStatus.XWins)
+
+         if (oCount == winCon && status != EGameStatus.XWins)
          {
-             gameState.CurrentStatus = EGameStatus.OWins;
+             return EGameStatus.OWins;
          }
-         else if (xCount == winCon && gameState.CurrentStatus == EGameStatus.OWins)
+
+         if (xCount == winCon && status == EGameStatus.OWins)
          {
-             gameState.CurrentStatus = EGameStatus.Tie;
+             return EGameStatus.Tie;
          }
-         else if (oCount == winCon && gameState.CurrentStatus == EGameStatus.XWins)
+
+         if (oCount == winCon && status == EGameStatus.XWins)
          {
-             gameState.CurrentStatus = EGameStatus.Tie;
+             return EGameStatus.Tie;
          }
+
+         return status;
      }
 }

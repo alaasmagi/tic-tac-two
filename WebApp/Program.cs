@@ -1,4 +1,5 @@
 using DAL;
+using GameBrain;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -12,6 +13,7 @@ builder.Services.AddScoped<IConfigRepository, ConfigRepositoryJson>();
 //builder.Services.AddScoped<IConfigRepository, ConfigRepositoryDb>();
 builder.Services.AddScoped<IGameRepository, GameRepositoryJson>();
 //builder.Services.AddScoped<IGameRepository, GameRepositoryDb>();
+builder.Services.AddSingleton<GameEngine>();
 
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 builder.Services.AddSession();

@@ -1,4 +1,3 @@
-using System.Drawing;
 using DAL;
 using Domain;
 using GameBrain;
@@ -11,14 +10,16 @@ public class CreateSaveGame : PageModel
 {
     private readonly IGameRepository _gameRepository;
     private readonly IConfigRepository _configRepository;
+    private readonly GameEngine _gameEngine;
     
     public List<string> ConfigurationNames { get; set; } = [];
     public string Username { get; set; } = string.Empty;
     public string Message { get; set; } = string.Empty;
-    public CreateSaveGame(IGameRepository gameRepository, IConfigRepository configRepository)
+    public CreateSaveGame(IGameRepository gameRepository, IConfigRepository configRepository, GameEngine gameEngine)
     {
         _gameRepository = gameRepository;
         _configRepository = configRepository;
+        _gameEngine = gameEngine;
     }
     
     public IActionResult OnGet(string message)
@@ -42,12 +43,11 @@ public class CreateSaveGame : PageModel
     {
         EGameMode gameMode = (EGameMode)int.Parse(GameModeInput);
         var chosenConfig = _configRepository.GetConfigurationByName(Configuration);
-        var gameInstance = new TicTacTwoBrain(chosenConfig, gameMode, PlayerA, PlayerB);
-        gameInstance.MoveTheGrid(new Point(chosenConfig.GridStartPosX, chosenConfig.GridStartPosY));
-        gameInstance.saveGameName = _gameRepository.GenerateSaveGameName(PlayerA, PlayerB, gameMode, Configuration);
-        _gameRepository.SaveGame(gameInstance.saveGameName, gameInstance._gameState.ToJsonString(), Configuration, PlayerA, PlayerB, gameMode);
+        var gameState = _gameEngine.CreateInitialState(chosenConfig);
+        var saveGameName = _gameRepository.GenerateSaveGameName(PlayerA, PlayerB, gameMode, Configuration);
+        _gameRepository.SaveGame(saveGameName, gameState.ToJsonString(), Configuration, PlayerA, PlayerB, gameMode);
         
-        HttpContext.Session.SetString("SaveGameName", gameInstance.saveGameName);
+        HttpContext.Session.SetString("SaveGameName", saveGameName);
         return RedirectToPage("GameBoard", new { message = "Game created successfully" });
     }
 }

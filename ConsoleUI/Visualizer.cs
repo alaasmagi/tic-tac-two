@@ -1,29 +1,30 @@
 ﻿using Domain;
-using GameBrain;
 
 namespace ConsoleUI;
 
 public static class Visualizer
 {
-    public static void DrawBoard(TicTacTwoBrain gameInstance)
+    public static void DrawBoard(GameState gameState)
     {
+        var dimX = gameState.GameBoard.Length;
+        var dimY = gameState.GameBoard[0].Length;
         Console.Clear();
         Console.Write("y\\x");
-        for (var x = 0; x < gameInstance.DimX; x++)
+        for (var x = 0; x < dimX; x++)
         {
             Console.Write($" {x}  ");
         }
         Console.WriteLine("");
 
         
-        for (var y = 0; y < gameInstance.DimY; y++)
+        for (var y = 0; y < dimY; y++)
         {
             Console.Write($"{y}  ");
-            for (var x = 0; x < gameInstance.DimX; x++)
+            for (var x = 0; x < dimX; x++)
             {
-                Console.Write(" " + DrawGamePiece(gameInstance.GameBoard[x][y]) + " ");
-                if (x == gameInstance.DimX - 1) continue;
-                if (gameInstance.GameGrid[x][y] == EGameGrid.Grid && gameInstance.GameGrid[x + 1][y] == EGameGrid.Grid){
+                Console.Write(" " + DrawGamePiece(gameState.GameBoard[x][y]) + " ");
+                if (x == dimX - 1) continue;
+                if (gameState.GameGrid[x][y] == EGameGrid.Grid && gameState.GameGrid[x + 1][y] == EGameGrid.Grid){
                     Console.ForegroundColor = ConsoleColor.Cyan;
                     Console.Write("|");
                     Console.ResetColor();
@@ -35,22 +36,22 @@ public static class Visualizer
             }
 
             Console.WriteLine();
-            if (y == gameInstance.DimY - 1) continue;
+            if (y == dimY - 1) continue;
             Console.Write("   ");
-            for (var x = 0; x < gameInstance.DimX; x++)
+            for (var x = 0; x < dimX; x++)
             {
-                if (gameInstance.GameGrid[x][y] == EGameGrid.Grid && gameInstance.GameGrid[x][y + 1] == EGameGrid.Grid){
+                if (gameState.GameGrid[x][y] == EGameGrid.Grid && gameState.GameGrid[x][y + 1] == EGameGrid.Grid){
                     Console.ForegroundColor = ConsoleColor.Cyan;
                     Console.Write("---");
                     Console.ResetColor();
                     
-                    if (x != gameInstance.DimX - 1 && gameInstance.GameGrid[x + 1][y + 1] == EGameGrid.Grid)
+                    if (x != dimX - 1 && gameState.GameGrid[x + 1][y + 1] == EGameGrid.Grid)
                     {
                         Console.ForegroundColor = ConsoleColor.Cyan;
                         Console.Write("+");
                         Console.ResetColor();
                     }
-                    else if (x != gameInstance.DimX - 1)
+                    else if (x != dimX - 1)
                     {
                         Console.Write("+");
                     }
@@ -58,7 +59,7 @@ public static class Visualizer
                 else
                 {
                     Console.Write("---");
-                    if (x != gameInstance.DimX - 1)
+                    if (x != dimX - 1)
                     {
                         Console.Write("+");
                     }

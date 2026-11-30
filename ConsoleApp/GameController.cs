@@ -11,7 +11,7 @@ public static class GameController
 {
     private static IConfigRepository _configRepository = default!;
     private static IGameRepository _gameRepository = default!;
-
+    private static readonly GameEngine Engine = new();
 
     public static string StartNewGameLoop(IConfigRepository configRepository, IGameRepository gameRepository)
     {
@@ -32,10 +32,8 @@ public static class GameController
             _configRepository.GetConfigurationNames()[configNo]
         );
         
-        var gameInstance = new TicTacTwoBrain(chosenConfig, gameMode, playerA, playerB);
-
-        gameInstance.MoveTheGrid(new Point(chosenConfig.GridStartPosX, chosenConfig.GridStartPosY));
-        gameInstance.saveGameName = string.Empty;
+        var gameInstance = new GameSession(Engine.CreateInitialState(chosenConfig), gameMode, playerA, playerB,
+            string.Empty);
         
         return GameplayLoop(gameInstance, string.Empty);
     }
@@ -56,23 +54,22 @@ public static class GameController
         
         _gameRepository.LoadGame(_gameRepository.GetSaveGameNames(playerName)[saveGameOption], 
             out GameState chosenSaveGame, out string playerA, out string playerB, out EGameMode gameMode);
-        var gameInstance = new TicTacTwoBrain(chosenSaveGame.GameConfiguration, gameMode, playerA, playerB);
-        gameInstance._gameState = chosenSaveGame;
-        gameInstance.saveGameName = _gameRepository.GetSaveGameNames(playerName)[saveGameOption];
+        var gameInstance = new GameSession(chosenSaveGame, gameMode, playerA, playerB,
+            _gameRepository.GetSaveGameNames(playerName)[saveGameOption]);
         
         return GameplayLoop(gameInstance, string.Empty);
     }
 
-    private static string GameplayLoop(TicTacTwoBrain gameInstance, string message)
+    private static string GameplayLoop(GameSession gameInstance, string message)
     {
-        ConsoleUI.Visualizer.DrawBoard(gameInstance);
+        ConsoleUI.Visualizer.DrawBoard(gameInstance.State);
         WriteMessages(message, "SPECIAL");
-        WriteMessages(gameInstance._gameState.NextMoveBy == EGamePiece.X ? $"X's turn ({gameInstance.playerAName})" : 
-            $"O's turn ({gameInstance.playerBName})", "TURN");
+        WriteMessages(gameInstance.State.NextMoveBy == EGamePiece.X ? $"X's turn ({gameInstance.PlayerAName})" : 
+            $"O's turn ({gameInstance.PlayerBName})", "TURN");
         CheckForWin(gameInstance);
         
-        if ((gameInstance._gameMode == EGameMode.PlayerVsAi && gameInstance._gameState.NextMoveBy == EGamePiece.O) ||
-            gameInstance._gameMode == EGameMode.AiVsAi)
+        if ((gameInstance.GameMode == EGameMode.PlayerVsAi && gameInstance.State.NextMoveBy == EGamePiece.O) ||
+            gameInstance.GameMode == EGameMode.AiVsAi)
         {
             Thread.Sleep(2 * 1000);
             AiMove(gameInstance);
@@ -198,11 +195,11 @@ public static class GameController
         return output;
     }
 
-    private static void MakeMove(TicTacTwoBrain gameInstance)
+    private static void MakeMove(GameSession gameInstance)
     {
         var coords = AskCoordinates();
         
-        if (!gameInstance.PlaceAPiece(coords))
+        if (!TryApply(gameInstance, new GameMove.Place(coords.X, coords.Y)))
         {
             GameplayLoop(gameInstance, "Invalid coordinates");
         }
@@ -210,11 +207,11 @@ public static class GameController
         GameplayLoop(gameInstance, string.Empty);
     }
 
-    private static void MoveGrid(TicTacTwoBrain gameInstance)
+    private static void MoveGrid(GameSession gameInstance)
     {
         Point coordinates = AskCoordinates();
 
-        if (!gameInstance.MoveTheGrid(coordinates))
+        if (!TryApply(gameInstance, new GameMove.MoveGrid(coordinates.X, coordinates.Y)))
         {
             GameplayLoop(gameInstance, "Invalid coordinates!");
         }
@@ -222,14 +219,15 @@ public static class GameController
         GameplayLoop(gameInstance, string.Empty);
     }
 
-    private static void MoveExistingPiece(TicTacTwoBrain gameInstance)
+    private static void MoveExistingPiece(GameSession gameInstance)
     {
         Console.WriteLine("Coordinates of button You want to move:");
         Point previousCoords = AskCoordinates();
         Console.WriteLine("Where do You want to move it?");
         Point coordinates = AskCoordinates();
         
-        if (!gameInstance.MoveExistingPiece(coordinates, previousCoords))
+        if (!TryApply(gameInstance,
+                new GameMove.Relocate(previousCoords.X, previousCoords.Y, coordinates.X, coordinates.Y)))
         {
             GameplayLoop(gameInstance, "Invalid coordinates");
         }
@@ -237,12 +235,23 @@ public static class GameController
         GameplayLoop(gameInstance, string.Empty);
     }
 
-    private static void ResetTheGame(TicTacTwoBrain gameInstance)
+    private static bool TryApply(GameSession gameInstance, GameMove move)
     {
-        gameInstance.ResetGame();
+        var result = Engine.Apply(gameInstance.State, move);
+        if (result.IsSuccess)
+        {
+            gameInstance.State = result.State;
+        }
+
+        return result.IsSuccess;
+    }
+
+    private static void ResetTheGame(GameSession gameInstance)
+    {
+        gameInstance.State = Engine.Reset(gameInstance.State);
         GameplayLoop(gameInstance, string.Empty);
     }
-    private static void ShowMenu(TicTacTwoBrain gameInstance)
+    private static void ShowMenu(GameSession gameInstance)
     {
         List<MenuItem> actions = new List<MenuItem>();
         
@@ -263,12 +272,12 @@ public static class GameController
             MenuItemAction = () =>
             {
                 _gameRepository.SaveGame(
-                    gameInstance.saveGameName,
-                    gameInstance.GetGameStateJson(),
-                    gameInstance.GetGameConfigName(),
-                    gameInstance.playerAName,
-                    gameInstance.playerBName,
-                    gameInstance._gameMode
+                    gameInstance.SaveGameName,
+                    gameInstance.State.ToJsonString(),
+                    gameInstance.State.GameConfiguration.Name,
+                    gameInstance.PlayerAName,
+                    gameInstance.PlayerBName,
+                    gameInstance.GameMode
                 );
                 return string.Empty;
             }
@@ -284,7 +293,7 @@ public static class GameController
             }
         });
 
-        if (gameInstance.IsGridOrExistingMoveUnlocked())
+        if (Engine.GetAllowedActions(gameInstance.State).TurnsUntilUnlock == 0)
         {
             actions.Add(new MenuItem()
             {
@@ -332,21 +341,21 @@ public static class GameController
         return false;
     }
     
-    private static void CheckForWin(TicTacTwoBrain gameInstance)
+    private static void CheckForWin(GameSession gameInstance)
     {
-        switch (gameInstance._gameState.CurrentStatus)
+        switch (Engine.GetStatus(gameInstance.State))
         {
             case EGameStatus.XWins:
                 HandleGameEnd("X won the game! Congrats!");
-                _gameRepository.DeleteGame(gameInstance.saveGameName);
+                _gameRepository.DeleteGame(gameInstance.SaveGameName);
                 break;
             case EGameStatus.OWins:
                 HandleGameEnd("O won the game! Congrats!");
-                _gameRepository.DeleteGame(gameInstance.saveGameName);
+                _gameRepository.DeleteGame(gameInstance.SaveGameName);
                 break;
             case EGameStatus.Tie:
                 HandleGameEnd("It's a tie! Maybe a new game will sort it out!");
-                _gameRepository.DeleteGame(gameInstance.saveGameName);
+                _gameRepository.DeleteGame(gameInstance.SaveGameName);
                 break;
             case EGameStatus.UnFinished:
                 break;
@@ -414,9 +423,9 @@ public static class GameController
         return playerName;
     }
 
-    private static void AiMove(TicTacTwoBrain gameInstance)
+    private static void AiMove(GameSession gameInstance)
     {
-        AiBrain.AiMove(gameInstance);
+        gameInstance.State = AiBrain.AiMove(Engine, gameInstance.State);
         GameplayLoop(gameInstance, string.Empty);
     }
     

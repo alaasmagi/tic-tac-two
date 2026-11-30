@@ -5,102 +5,90 @@ namespace GameBrain;
 
 public class AiBrain
 {
-    public static void AiMove(TicTacTwoBrain gameInstance)
+    public static GameState AiMove(GameEngine engine, GameState gameState)
     {
+        var allowedActions = engine.GetAllowedActions(gameState);
+        var isUnlocked = allowedActions.TurnsUntilUnlock == 0;
+        var piecesLeft = gameState.NextMoveBy == EGamePiece.X
+            ? allowedActions.XPiecesLeft
+            : allowedActions.OPiecesLeft;
+
         int randomChoice;
         do
         {
-            randomChoice = gameInstance.IsGridOrExistingMoveUnlocked() switch
+            randomChoice = isUnlocked switch
             {
                 true => GenerateRandomNumber(0, 2),
                 false => 0
             };
-        } while (randomChoice == 0 && ((gameInstance._gameState.NextMoveBy == EGamePiece.X && 
-                                        gameInstance._gameState.XPiecesCount >= 
-                                        gameInstance._gameState.GameConfiguration.GamePiecesPerPlayer) || 
-                                       (gameInstance._gameState.NextMoveBy == EGamePiece.O && 
-                                        gameInstance._gameState.OPiecesCount >= 
-                                        gameInstance._gameState.GameConfiguration.GamePiecesPerPlayer)));
+        } while (randomChoice == 0 && piecesLeft <= 0);
 
-        switch (randomChoice)
+        return randomChoice switch
         {
-            case 0:
-                PlaceButtonRandom(gameInstance);
-                break;
-            case 1:
-                MoveExistingButtonRandom(gameInstance);
-                break;
-            case 2:
-                MoveTheGridRandom(gameInstance);
-                break;
-        }
+            1 => MoveExistingButtonRandom(engine, gameState),
+            2 => MoveTheGridRandom(engine, gameState),
+            _ => PlaceButtonRandom(engine, gameState)
+        };
     }
 
-    private static void PlaceButtonRandom(TicTacTwoBrain gameInstance)
+    private static GameState PlaceButtonRandom(GameEngine engine, GameState gameState)
     {
         Point coordinates;
-        EGamePiece whoseTurn = gameInstance._gameState.NextMoveBy;
-        
+        MoveResult result;
+
         do
         {
-            coordinates = GenerateRandomCoordinates(gameInstance._gameState);
-        } while (gameInstance.PlaceAPiece(coordinates) != true);
+            coordinates = GenerateRandomCoordinates(gameState);
+            result = engine.Apply(gameState, new GameMove.Place(coordinates.X, coordinates.Y));
+        } while (!result.IsSuccess);
 
+        var aiPlacedPieces = gameState.NextMoveBy == EGamePiece.X
+            ? result.State.AiPlacedXPieces
+            : result.State.AiPlacedOPieces;
+        aiPlacedPieces.Add(new Point(coordinates.X, coordinates.Y));
 
-        switch (whoseTurn)
-        {
-            case EGamePiece.X:
-                gameInstance._gameState.AiPlacedXPieces.Add(new Point(coordinates.X, coordinates.Y));
-                break;
-            case EGamePiece.O:
-                gameInstance._gameState.AiPlacedOPieces.Add(new Point(coordinates.X, coordinates.Y));
-                break;
-        }
+        return result.State;
     }
 
-    private static void MoveTheGridRandom(TicTacTwoBrain gameInstance)
+    private static GameState MoveTheGridRandom(GameEngine engine, GameState gameState)
     {
         Point coordinates;
+        MoveResult result;
         do
         {
-            coordinates = GenerateRandomGridCoordinates(gameInstance);
-        } while (gameInstance.MoveTheGrid(coordinates) != true);
+            coordinates = GenerateRandomGridCoordinates(engine, gameState);
+            result = engine.Apply(gameState, new GameMove.MoveGrid(coordinates.X, coordinates.Y));
+        } while (!result.IsSuccess);
+
+        return result.State;
     }
-    
-    private static void MoveExistingButtonRandom(TicTacTwoBrain gameInstance)
-    { 
-        Point previousCoords = new Point();
+
+    private static GameState MoveExistingButtonRandom(GameEngine engine, GameState gameState)
+    {
+        Point previousCoords;
         Point nextCoords;
         int buttonListIndex;
-        EGamePiece whoseTurn = gameInstance._gameState.NextMoveBy;
+        MoveResult result;
+        var aiPlacedPieces = gameState.NextMoveBy == EGamePiece.X
+            ? gameState.AiPlacedXPieces
+            : gameState.AiPlacedOPieces;
 
-        switch (whoseTurn)
+        do
         {
-            case EGamePiece.X:
-                do
-                {
-                    buttonListIndex = GenerateRandomNumber(0, gameInstance._gameState.AiPlacedXPieces.Count - 1);
-                    previousCoords.X = gameInstance._gameState.AiPlacedXPieces[buttonListIndex].X;
-                    previousCoords.Y = gameInstance._gameState.AiPlacedXPieces[buttonListIndex].Y;
-                    nextCoords = GenerateRandomCoordinates(gameInstance._gameState);
-                } while (gameInstance.MoveExistingPiece(nextCoords, previousCoords) != true);
-                
-                gameInstance._gameState.AiPlacedXPieces.RemoveAt(buttonListIndex);
-                gameInstance._gameState.AiPlacedXPieces.Add(new Point(nextCoords.X, nextCoords.Y));
-                break;
-            case EGamePiece.O:
-                do
-                {
-                    buttonListIndex = GenerateRandomNumber(0, gameInstance._gameState.AiPlacedOPieces.Count - 1);
-                    previousCoords.X = gameInstance._gameState.AiPlacedOPieces[buttonListIndex].X;
-                    previousCoords.Y = gameInstance._gameState.AiPlacedOPieces[buttonListIndex].Y;
-                    nextCoords = GenerateRandomCoordinates(gameInstance._gameState);
-                } while (gameInstance.MoveExistingPiece(nextCoords, previousCoords) != true);
-                
-                gameInstance._gameState.AiPlacedOPieces.RemoveAt(buttonListIndex);
-                gameInstance._gameState.AiPlacedOPieces.Add(new Point(nextCoords.X, nextCoords.Y));
-                break;
-        }
+            buttonListIndex = GenerateRandomNumber(0, aiPlacedPieces.Count - 1);
+            previousCoords = aiPlacedPieces[buttonListIndex];
+            nextCoords = GenerateRandomCoordinates(gameState);
+            result = engine.Apply(gameState,
+                new GameMove.Relocate(previousCoords.X, previousCoords.Y, nextCoords.X, nextCoords.Y));
+        } while (!result.IsSuccess);
+
+        var newAiPlacedPieces = gameState.NextMoveBy == EGamePiece.X
+            ? result.State.AiPlacedXPieces
+            : result.State.AiPlacedOPieces;
+        newAiPlacedPieces.RemoveAt(buttonListIndex);
+        newAiPlacedPieces.Add(new Point(nextCoords.X, nextCoords.Y));
+
+        return result.State;
     }
 
     private static Point GenerateRandomCoordinates(GameState gameState)
@@ -111,22 +99,22 @@ public class AiBrain
             generatedCoords.X = GenerateRandomNumber(0 , gameState.GameConfiguration.BoardWidth - 1);
             generatedCoords.Y = GenerateRandomNumber(0, gameState.GameConfiguration.BoardHeight - 1);
         } while (gameState.GameBoard[generatedCoords.X][generatedCoords.Y] != EGamePiece.Empty);
-        
+
         return generatedCoords;
     }
 
-    private static Point GenerateRandomGridCoordinates(TicTacTwoBrain gameInstance)
+    private static Point GenerateRandomGridCoordinates(GameEngine engine, GameState gameState)
     {
         Point generatedCoords = new Point();
         do
         {
-            generatedCoords.X = GenerateRandomNumber(0, gameInstance._gameState.GameConfiguration.BoardWidth - 
-                                                      gameInstance._gameState.GameConfiguration.GridSizeAndWinCondition);
-            generatedCoords.Y = GenerateRandomNumber(0, gameInstance._gameState.GameConfiguration.BoardHeight - 
-                                                      gameInstance._gameState.GameConfiguration.GridSizeAndWinCondition);
-            
-        } while (generatedCoords == gameInstance.FindGridCoordinates());
-        
+            generatedCoords.X = GenerateRandomNumber(0, gameState.GameConfiguration.BoardWidth -
+                                                      gameState.GameConfiguration.GridSizeAndWinCondition);
+            generatedCoords.Y = GenerateRandomNumber(0, gameState.GameConfiguration.BoardHeight -
+                                                      gameState.GameConfiguration.GridSizeAndWinCondition);
+
+        } while (generatedCoords == engine.GetGridPosition(gameState));
+
         return generatedCoords;
     }
 

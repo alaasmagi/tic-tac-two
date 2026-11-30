@@ -28,4 +28,15 @@ public class GameState
     {
         return System.Text.Json.JsonSerializer.Serialize(this);
     }
+
+    public GameState Clone()
+    {
+        var copy = (GameState)MemberwiseClone();
+        copy.GameBoard = GameBoard.Select(column => (EGamePiece[])column.Clone()).ToArray();
+        copy.GameGrid = GameGrid.Select(column => (EGameGrid[])column.Clone()).ToArray();
+        copy.GameConfiguration = GameConfiguration.Clone();
+        copy.AiPlacedXPieces = new List<Point>(AiPlacedXPieces);
+        copy.AiPlacedOPieces = new List<Point>(AiPlacedOPieces);
+        return copy;
+    }
 }

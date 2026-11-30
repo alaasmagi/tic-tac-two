@@ -10,6 +10,7 @@ namespace WebApp.Pages;
 public class GameBoard : PageModel
 { 
     private readonly IGameRepository _gameRepository;
+    private readonly GameEngine _gameEngine;
     
     public string Username { get; set; } = string.Empty;
     public string PlayerA { get; set; } = string.Empty;
@@ -20,9 +21,10 @@ public class GameBoard : PageModel
     public string SaveGameName { get; set; } = string.Empty;
     public string Message { get; set; } = string.Empty;
     
-    public GameBoard(AppDbContext context, IGameRepository gameRepository)
+    public GameBoard(AppDbContext context, IGameRepository gameRepository, GameEngine gameEngine)
     {
         _gameRepository = gameRepository;
+        _gameEngine = gameEngine;
     }
     
     public IActionResult OnGet(string message)
@@ -36,14 +38,11 @@ public class GameBoard : PageModel
         PlayerA = playerA;
         PlayerB = playerB;
         GameMode = gameMode;
-        TicTacTwoBrain gameInstance = new TicTacTwoBrain(CurrentState.GameConfiguration, GameMode, PlayerA, PlayerB);
-        gameInstance.SetGameState(CurrentState);
-        gameInstance.saveGameName = SaveGameName;
-        IsMovingGridOrPiecesUnlocked = gameInstance.IsGridOrExistingMoveUnlocked();
+        IsMovingGridOrPiecesUnlocked = _gameEngine.GetAllowedActions(CurrentState).TurnsUntilUnlock == 0;
 
-        if (!IsGameFinished(gameInstance))
+        if (!IsGameFinished(CurrentState))
         {
-            CheckForAiMove(gameInstance);
+            CheckForAiMove();
         }
         
         return Page();
@@ -57,17 +56,9 @@ public class GameBoard : PageModel
         SaveGameName = HttpContext.Session.GetString("SaveGameName")!;
         _gameRepository.LoadGame(SaveGameName, out GameState state, out string playerA, out string playerB, out EGameMode gameMode);
         
-        TicTacTwoBrain gameInstance = new TicTacTwoBrain(state.GameConfiguration, gameMode, playerA, playerB);
-        gameInstance._gameState = state;
-        
         Point selectedButton = GetCoordinatesFromString(HttpContext.Session.GetString("ButtonToMove")!);
         Point nextMove = GetCoordinatesFromString(GameButton);
-        bool isOperationSuccessful = false;
-        
-        if (!string.IsNullOrEmpty(HttpContext.Session.GetString("MoveGrid")))
-        {
-            isOperationSuccessful = gameInstance.MoveTheGrid(nextMove);
-        }
+        bool isMovingGrid = !string.IsNullOrEmpty(HttpContext.Session.GetString("MoveGrid"));
         
         if (nextMove == new Point(-1, -1))
         {
@@ -75,45 +66,50 @@ public class GameBoard : PageModel
             return RedirectToPage("GameBoard", new { message = "Forbidden move" });
         }
         
-        if (gameInstance._gameState.GameBoard[nextMove.X][nextMove.Y] ==
-            gameInstance._gameState.NextMoveBy && selectedButton == new Point(-1, -1) && 
-            gameInstance.IsGridOrExistingMoveUnlocked() && string.IsNullOrEmpty(HttpContext.Session.GetString("MoveGrid")))
+        if (state.GameBoard[nextMove.X][nextMove.Y] ==
+            state.NextMoveBy && selectedButton == new Point(-1, -1) && 
+            _gameEngine.GetAllowedActions(state).TurnsUntilUnlock == 0 && !isMovingGrid)
         {
             HttpContext.Session.SetString("ButtonToMove", GameButton);
             return RedirectToPage("GameBoard", new { message = "Button selected, now select its new position" });
         }
         
-        if (nextMove != selectedButton && selectedButton != new Point(-1, -1) && 
-            string.IsNullOrEmpty(HttpContext.Session.GetString("MoveGrid")))
+        GameMove move;
+        if (isMovingGrid)
         {
-            isOperationSuccessful = gameInstance.MoveExistingPiece(nextMove, selectedButton);
+            move = new GameMove.MoveGrid(nextMove.X, nextMove.Y);
         }
-        else if (string.IsNullOrEmpty(HttpContext.Session.GetString("MoveGrid")))
+        else if (nextMove != selectedButton && selectedButton != new Point(-1, -1))
         {
-            isOperationSuccessful = gameInstance.PlaceAPiece(nextMove);
+            move = new GameMove.Relocate(selectedButton.X, selectedButton.Y, nextMove.X, nextMove.Y);
         }
+        else
+        {
+            move = new GameMove.Place(nextMove.X, nextMove.Y);
+        }
+        var result = _gameEngine.Apply(state, move);
 
         HttpContext.Session.SetString("MoveGrid", string.Empty);
         HttpContext.Session.SetString("ButtonToMove", string.Empty);
         
-        if (!isOperationSuccessful)
+        if (!result.IsSuccess)
         {
             return RedirectToPage("GameBoard", new { message = "Forbidden move" });
         }
         
-        _gameRepository.SaveGame(SaveGameName, gameInstance._gameState.ToJsonString(), 
-            gameInstance._gameState.GameConfiguration.Name, playerA, playerB, gameMode);
+        _gameRepository.SaveGame(SaveGameName, result.State.ToJsonString(), 
+            result.State.GameConfiguration.Name, playerA, playerB, gameMode);
         return RedirectToPage("GameBoard", new { message = string.Empty });
     }
 
-    public void CheckForAiMove(TicTacTwoBrain gameInstance)
+    public void CheckForAiMove()
     {
-        if ((gameInstance._gameMode == EGameMode.PlayerVsAi && gameInstance._gameState.NextMoveBy == EGamePiece.O) ||
-            gameInstance._gameMode == EGameMode.AiVsAi)
+        if ((GameMode == EGameMode.PlayerVsAi && CurrentState.NextMoveBy == EGamePiece.O) ||
+            GameMode == EGameMode.AiVsAi)
         {
-            AiBrain.AiMove(gameInstance);
-            _gameRepository.SaveGame(SaveGameName, gameInstance._gameState.ToJsonString(),  gameInstance._gameState.GameConfiguration.Name, 
-                gameInstance.playerAName, gameInstance.playerBName, gameInstance._gameMode);
+            CurrentState = AiBrain.AiMove(_gameEngine, CurrentState);
+            _gameRepository.SaveGame(SaveGameName, CurrentState.ToJsonString(),  CurrentState.GameConfiguration.Name, 
+                PlayerA, PlayerB, GameMode);
         } 
     }
 
@@ -148,8 +144,8 @@ public class GameBoard : PageModel
         return output;
     }
 
-    public bool IsGameFinished(TicTacTwoBrain gameInstance)
+    public bool IsGameFinished(GameState gameState)
     {
-        return gameInstance._gameState.CurrentStatus != EGameStatus.UnFinished;
+        return _gameEngine.GetStatus(gameState) != EGameStatus.UnFinished;
     }
 }

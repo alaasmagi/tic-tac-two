@@ -17,5 +17,10 @@ public class GameConfig
     {
         return System.Text.Json.JsonSerializer.Serialize(this);
     }
+
+    public GameConfig Clone()
+    {
+        return (GameConfig)MemberwiseClone();
+    }
     
 }   
