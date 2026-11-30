@@ -3,10 +3,6 @@ using GameBrain;
 
 namespace Domain;
 
-/// <summary>
-/// A game in progress or finished. A null player user id means a computer (difficulty set) or a guest.
-/// Difficulties and status are read from State, which the engine and AI use, so they can never disagree.
-/// </summary>
 public class Game : BaseEntityWithMetaConcurrency
 {
     public string Name { get; set; } = default!;

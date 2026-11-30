@@ -5,7 +5,6 @@ using GameBrain;
 
 namespace DTO.DataAccess.Mappers;
 
-/// <summary>Maps Game to and from its row. Difficulty and status columns are written from the state on every save.</summary>
 public class GameEntityMapper : IMapper<Game, GameEntity>
 {
     public Game? Map(GameEntity? entity)

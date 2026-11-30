@@ -3,7 +3,6 @@ using GameBrain;
 
 namespace Domain;
 
-/// <summary>Game settings. Built-in configurations have no owner and are visible to everyone.</summary>
 public class Configuration : BaseEntity
 {
     public string Name { get; set; } = default!;

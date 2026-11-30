@@ -6,10 +6,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Tests.Integration;
 
-/// <summary>
-/// Repositories, services and the migration against a real Postgres (Testcontainers).
-/// Each scope is one web request: Base's CreateAsync leaves the row tracked, so a later write to it uses a new scope.
-/// </summary>
 [Collection(PostgresCollection.Name)]
 public class PersistenceTests(PostgresFixture fixture)
 {

@@ -8,7 +8,6 @@ using GameBrain;
 
 namespace Tests;
 
-/// <summary>Domain ⇄ persistence and domain ⇄ web mappers, plus the small domain helpers they rely on.</summary>
 public class MapperTests
 {
     private readonly GameEngine _engine = new();

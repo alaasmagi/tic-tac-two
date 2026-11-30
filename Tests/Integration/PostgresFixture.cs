@@ -8,7 +8,6 @@ using Testcontainers.PostgreSql;
 
 namespace Tests.Integration;
 
-/// <summary>One throwaway Postgres container per test run, migrated with the real InitialCreate migration.</summary>
 public class PostgresFixture : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17").Build();
