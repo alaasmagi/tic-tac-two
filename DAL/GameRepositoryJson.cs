@@ -60,6 +60,7 @@ public class GameRepositoryJson : IGameRepository
         
         var saveGameJsonString = File.ReadAllText(FileHelper.BasePath + saveGameName + FileHelper.GameExtension);
         loadedGame = System.Text.Json.JsonSerializer.Deserialize<GameState>(saveGameJsonString)!;
+        loadedGame.SetMissingDifficulties(gameMode);
     }
 
     public void DeleteGame(string saveGameName)

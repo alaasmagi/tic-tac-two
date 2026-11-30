@@ -12,6 +12,7 @@ public static class GameController
     private static IConfigRepository _configRepository = default!;
     private static IGameRepository _gameRepository = default!;
     private static readonly GameEngine Engine = new();
+    private static readonly AiBrain Ai = new(Engine, new AiStrategyFactory(Engine));
 
     public static string StartNewGameLoop(IConfigRepository configRepository, IGameRepository gameRepository)
     {
@@ -20,6 +21,10 @@ public static class GameController
 
         EGameMode gameMode = ChooseGameMode();
         GetPlayerNames(gameMode, out string playerA, out string playerB);
+        EAiDifficulty? playerXDifficulty = gameMode == EGameMode.AiVsAi ? ChooseDifficulty("X") : null;
+        EAiDifficulty? playerODifficulty = gameMode is EGameMode.PlayerVsAi or EGameMode.AiVsAi
+            ? ChooseDifficulty("O")
+            : null;
         
         var chosenConfigShortcut = ChooseConfiguration();
 
@@ -32,8 +37,10 @@ public static class GameController
             _configRepository.GetConfigurationNames()[configNo]
         );
         
-        var gameInstance = new GameSession(Engine.CreateInitialState(chosenConfig), gameMode, playerA, playerB,
-            string.Empty);
+        var gameState = Engine.CreateInitialState(chosenConfig);
+        gameState.PlayerXDifficulty = playerXDifficulty;
+        gameState.PlayerODifficulty = playerODifficulty;
+        var gameInstance = new GameSession(gameState, gameMode, playerA, playerB, string.Empty);
         
         return GameplayLoop(gameInstance, string.Empty);
     }
@@ -64,8 +71,9 @@ public static class GameController
     {
         ConsoleUI.Visualizer.DrawBoard(gameInstance.State);
         WriteMessages(message, "SPECIAL");
-        WriteMessages(gameInstance.State.NextMoveBy == EGamePiece.X ? $"X's turn ({gameInstance.PlayerAName})" : 
-            $"O's turn ({gameInstance.PlayerBName})", "TURN");
+        WriteMessages(gameInstance.State.NextMoveBy == EGamePiece.X
+            ? $"X's turn ({PlayerLabel(gameInstance.PlayerAName, gameInstance.State.PlayerXDifficulty)})"
+            : $"O's turn ({PlayerLabel(gameInstance.PlayerBName, gameInstance.State.PlayerODifficulty)})", "TURN");
         CheckForWin(gameInstance);
         
         if ((gameInstance.GameMode == EGameMode.PlayerVsAi && gameInstance.State.NextMoveBy == EGamePiece.O) ||
@@ -177,6 +185,40 @@ public static class GameController
         return chosenGameMode;
     }
     
+
+    private static EAiDifficulty ChooseDifficulty(string computerPlayer)
+    {
+        var chosenDifficulty = EAiDifficulty.Easy;
+        var difficultyMenu = new Menu(EMenuLevel.Main,
+            $"Choose difficulty for computer player {computerPlayer}", [
+                new MenuItem()
+                {
+                    Title = "Easy",
+                    MenuItemAction = () =>
+                    {
+                        chosenDifficulty = EAiDifficulty.Easy;
+                        return string.Empty;
+                    },
+                    Shortcut = "1"
+                },
+                new MenuItem()
+                {
+                    Title = "Hard",
+                    MenuItemAction = () =>
+                    {
+                        chosenDifficulty = EAiDifficulty.Hard;
+                        return string.Empty;
+                    },
+                    Shortcut = "2"
+                }
+            ], listMenuFlag: true);
+        difficultyMenu.Run();
+
+        return chosenDifficulty;
+    }
+
+    private static string PlayerLabel(string playerName, EAiDifficulty? difficulty) =>
+        difficulty == null ? playerName : $"{playerName} · Computer · {difficulty}";
 
     private static Point AskCoordinates()
     {
@@ -425,7 +467,7 @@ public static class GameController
 
     private static void AiMove(GameSession gameInstance)
     {
-        gameInstance.State = AiBrain.AiMove(Engine, gameInstance.State);
+        gameInstance.State = Ai.AiMove(gameInstance.State);
         GameplayLoop(gameInstance, string.Empty);
     }
     

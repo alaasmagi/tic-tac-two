@@ -56,6 +56,7 @@ public class GameRepositoryDb(AppDbContext context) : IGameRepository
         playerB = saveGame.PlayerBName;
         gameMode = saveGame.GameMode;
         loadedGame = System.Text.Json.JsonSerializer.Deserialize<GameState>(saveGame.SerializedJsonString)!;
+        loadedGame.SetMissingDifficulties(gameMode);
     }
 
     public void DeleteGame(string saveGameName)

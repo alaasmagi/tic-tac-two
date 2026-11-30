@@ -14,6 +14,8 @@ builder.Services.AddScoped<IConfigRepository, ConfigRepositoryJson>();
 builder.Services.AddScoped<IGameRepository, GameRepositoryJson>();
 //builder.Services.AddScoped<IGameRepository, GameRepositoryDb>();
 builder.Services.AddSingleton<GameEngine>();
+builder.Services.AddSingleton<AiStrategyFactory>();
+builder.Services.AddSingleton<AiBrain>();
 
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 builder.Services.AddSession();

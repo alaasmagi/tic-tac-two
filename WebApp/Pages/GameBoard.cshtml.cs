@@ -11,20 +11,24 @@ public class GameBoard : PageModel
 { 
     private readonly IGameRepository _gameRepository;
     private readonly GameEngine _gameEngine;
+    private readonly AiBrain _aiBrain;
     
     public string Username { get; set; } = string.Empty;
     public string PlayerA { get; set; } = string.Empty;
     public string PlayerB { get; set; } = string.Empty;
+    public string PlayerALabel { get; set; } = string.Empty;
+    public string PlayerBLabel { get; set; } = string.Empty;
     public GameState CurrentState { get; set; } = default!;
     public EGameMode GameMode { get; set; }
     public bool IsMovingGridOrPiecesUnlocked { get; set; }
     public string SaveGameName { get; set; } = string.Empty;
     public string Message { get; set; } = string.Empty;
     
-    public GameBoard(AppDbContext context, IGameRepository gameRepository, GameEngine gameEngine)
+    public GameBoard(AppDbContext context, IGameRepository gameRepository, GameEngine gameEngine, AiBrain aiBrain)
     {
         _gameRepository = gameRepository;
         _gameEngine = gameEngine;
+        _aiBrain = aiBrain;
     }
     
     public IActionResult OnGet(string message)
@@ -38,6 +42,8 @@ public class GameBoard : PageModel
         PlayerA = playerA;
         PlayerB = playerB;
         GameMode = gameMode;
+        PlayerALabel = PlayerLabel(PlayerA, CurrentState.PlayerXDifficulty);
+        PlayerBLabel = PlayerLabel(PlayerB, CurrentState.PlayerODifficulty);
         IsMovingGridOrPiecesUnlocked = _gameEngine.GetAllowedActions(CurrentState).TurnsUntilUnlock == 0;
 
         if (!IsGameFinished(CurrentState))
@@ -107,7 +113,7 @@ public class GameBoard : PageModel
         if ((GameMode == EGameMode.PlayerVsAi && CurrentState.NextMoveBy == EGamePiece.O) ||
             GameMode == EGameMode.AiVsAi)
         {
-            CurrentState = AiBrain.AiMove(_gameEngine, CurrentState);
+            CurrentState = _aiBrain.AiMove(CurrentState);
             _gameRepository.SaveGame(SaveGameName, CurrentState.ToJsonString(),  CurrentState.GameConfiguration.Name, 
                 PlayerA, PlayerB, GameMode);
         } 
@@ -143,6 +149,9 @@ public class GameBoard : PageModel
         output.Y = int.Parse(coords[1]);
         return output;
     }
+
+    private static string PlayerLabel(string playerName, EAiDifficulty? difficulty) =>
+        difficulty == null ? playerName : $"{playerName} · Computer · {difficulty}";
 
     public bool IsGameFinished(GameState gameState)
     {
