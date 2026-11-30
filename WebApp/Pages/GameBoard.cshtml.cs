@@ -1,6 +1,7 @@
 using System.Drawing;
-using DAL;
-using Domain;
+using Contracts.Application;
+using DTO.Web;
+using DTO.Web.Mappers;
 using GameBrain;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -9,59 +10,64 @@ namespace WebApp.Pages;
 
 public class GameBoard : PageModel
 { 
-    private readonly IGameRepository _gameRepository;
+    private readonly IGameService _gameService;
+    private readonly IAppUserService _appUserService;
     private readonly GameEngine _gameEngine;
     private readonly AiBrain _aiBrain;
+    private readonly GameDtoMapper _gameMapper;
     
     public string Username { get; set; } = string.Empty;
-    public string PlayerA { get; set; } = string.Empty;
-    public string PlayerB { get; set; } = string.Empty;
     public string PlayerALabel { get; set; } = string.Empty;
     public string PlayerBLabel { get; set; } = string.Empty;
-    public GameState CurrentState { get; set; } = default!;
-    public EGameMode GameMode { get; set; }
+    public GameDto Game { get; set; } = default!;
+    public GameState CurrentState => Game.State;
+    public bool IsCurrentUsersTurn { get; set; }
     public bool IsMovingGridOrPiecesUnlocked { get; set; }
-    public string SaveGameName { get; set; } = string.Empty;
     public string Message { get; set; } = string.Empty;
     
-    public GameBoard(AppDbContext context, IGameRepository gameRepository, GameEngine gameEngine, AiBrain aiBrain)
+    public GameBoard(IGameService gameService, IAppUserService appUserService, GameEngine gameEngine,
+        AiBrain aiBrain, GameDtoMapper gameMapper)
     {
-        _gameRepository = gameRepository;
+        _gameService = gameService;
+        _appUserService = appUserService;
         _gameEngine = gameEngine;
         _aiBrain = aiBrain;
+        _gameMapper = gameMapper;
     }
     
-    public IActionResult OnGet(string message)
+    public async Task<IActionResult> OnGetAsync(string message)
     {
         Message = message;
-        Username = HttpContext.Session.GetString("Username")!;
-        SaveGameName = HttpContext.Session.GetString("SaveGameName")!;
-        
-        _gameRepository.LoadGame(SaveGameName, out GameState state, out string playerA, out string playerB, out EGameMode gameMode);
-        CurrentState = state;
-        PlayerA = playerA;
-        PlayerB = playerB;
-        GameMode = gameMode;
-        PlayerALabel = PlayerLabel(PlayerA, CurrentState.PlayerXDifficulty);
-        PlayerBLabel = PlayerLabel(PlayerB, CurrentState.PlayerODifficulty);
+        Username = CurrentUser.GetUsername(HttpContext.Session);
+        var userId = CurrentUser.GetUserId(HttpContext.Session);
+        if (userId == null || !await LoadGameAsync())
+        {
+            return RedirectToPage("ShowGames");
+        }
+
+        PlayerALabel = await PlayerLabelAsync(Game.PlayerXUserId, Game.PlayerXDifficulty);
+        PlayerBLabel = await PlayerLabelAsync(Game.PlayerOUserId, Game.PlayerODifficulty);
         IsMovingGridOrPiecesUnlocked = _gameEngine.GetAllowedActions(CurrentState).TurnsUntilUnlock == 0;
 
         if (!IsGameFinished(CurrentState))
         {
-            CheckForAiMove();
+            await CheckForAiMoveAsync();
         }
-        
+
+        IsCurrentUsersTurn = (CurrentState.NextMoveBy == EGamePiece.X ? Game.PlayerXUserId : Game.PlayerOUserId) == userId;
         return Page();
     }
     
     [BindProperty]
     public string GameButton { get; set; } = string.Empty;
-    public IActionResult OnPostSelect()
+    public async Task<IActionResult> OnPostSelectAsync()
     { 
-        Username = HttpContext.Session.GetString("Username")!;
-        SaveGameName = HttpContext.Session.GetString("SaveGameName")!;
-        _gameRepository.LoadGame(SaveGameName, out GameState state, out string playerA, out string playerB, out EGameMode gameMode);
-        
+        if (!await LoadGameAsync())
+        {
+            return RedirectToPage("ShowGames");
+        }
+
+        var state = CurrentState;
         Point selectedButton = GetCoordinatesFromString(HttpContext.Session.GetString("ButtonToMove")!);
         Point nextMove = GetCoordinatesFromString(GameButton);
         bool isMovingGrid = !string.IsNullOrEmpty(HttpContext.Session.GetString("MoveGrid"));
@@ -103,30 +109,29 @@ public class GameBoard : PageModel
             return RedirectToPage("GameBoard", new { message = "Forbidden move" });
         }
         
-        _gameRepository.SaveGame(SaveGameName, result.State.ToJsonString(), 
-            result.State.GameConfiguration.Name, playerA, playerB, gameMode);
-        return RedirectToPage("GameBoard", new { message = string.Empty });
+        var saveError = await SaveStateAsync(result.State);
+        return RedirectToPage("GameBoard", new { message = saveError ?? string.Empty });
     }
 
-    public void CheckForAiMove()
+    public async Task CheckForAiMoveAsync()
     {
-        if ((GameMode == EGameMode.PlayerVsAi && CurrentState.NextMoveBy == EGamePiece.O) ||
-            GameMode == EGameMode.AiVsAi)
+        if (CurrentState.GetDifficulty(CurrentState.NextMoveBy) != null)
         {
-            CurrentState = _aiBrain.AiMove(CurrentState);
-            _gameRepository.SaveGame(SaveGameName, CurrentState.ToJsonString(),  CurrentState.GameConfiguration.Name, 
-                PlayerA, PlayerB, GameMode);
+            var saveError = await SaveStateAsync(_aiBrain.AiMove(CurrentState));
+            if (saveError != null)
+            {
+                Message = saveError;
+            }
         } 
     }
 
     [BindProperty]
-    public string DeleteGameName { get; set; } = string.Empty;
-    public IActionResult OnPostDelete()
+    public Guid DeleteGameId { get; set; }
+    [BindProperty]
+    public string DeleteGameToken { get; set; } = string.Empty;
+    public async Task<IActionResult> OnPostDeleteAsync()
     {
-        if (_gameRepository.DoesSaveGameExist(DeleteGameName))
-        {
-            _gameRepository.DeleteGame(DeleteGameName);
-        }
+        await _gameService.RemoveAsync(DeleteGameId, DeleteGameToken);
         return RedirectToPage("ShowGames");
     }
 
@@ -150,8 +155,52 @@ public class GameBoard : PageModel
         return output;
     }
 
-    private static string PlayerLabel(string playerName, EAiDifficulty? difficulty) =>
-        difficulty == null ? playerName : $"{playerName} · Computer · {difficulty}";
+    private async Task<bool> LoadGameAsync()
+    {
+        if (!Guid.TryParse(HttpContext.Session.GetString("GameId"), out var gameId))
+        {
+            return false;
+        }
+
+        var game = await _gameService.GetByIdAsync(gameId);
+        if (!game.Successful)
+        {
+            return false;
+        }
+
+        Game = _gameMapper.Map(game.Value)!;
+        return true;
+    }
+
+    // Returns an error message when the save fails, e.g. because someone else saved the game first.
+    private async Task<string?> SaveStateAsync(GameState newState)
+    {
+        var saved = await _gameService.UpdateAsync(Game.Id, _gameMapper.Map(Game with { State = newState })!,
+            Game.ConcurrencyToken);
+        if (!saved.Successful)
+        {
+            return saved.Error!.Message;
+        }
+
+        Game = _gameMapper.Map(saved.Value)!;
+        return null;
+    }
+
+    private async Task<string> PlayerLabelAsync(Guid? userId, EAiDifficulty? difficulty)
+    {
+        if (difficulty != null)
+        {
+            return $"Computer · {difficulty}";
+        }
+
+        if (userId == null)
+        {
+            return "Guest";
+        }
+
+        var user = await _appUserService.GetByIdAsync(userId.Value);
+        return user.Successful ? user.Value!.DisplayName : "Guest";
+    }
 
     public bool IsGameFinished(GameState gameState)
     {

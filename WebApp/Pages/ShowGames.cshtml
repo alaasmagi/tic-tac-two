@@ -14,22 +14,22 @@
 
     <table class="table">
         <tbody>
-        @foreach (var item in Model.SaveGames)
+        @foreach (var item in Model.Games)
         {
             <tr>
                 <td>
-                    @Html.DisplayFor(modelItem => item)
+                    @item.Name
                 </td>
                 <td>
                     <form method="post" asp-page-handler="Select" style="display: inline;">
                         @Html.AntiForgeryToken()
-                        <input type="hidden" name="SelectedGameName" value="@item"/>
-                        <input type="hidden" name="User" value="@Model.Username"/>
+                        <input type="hidden" name="SelectedGameId" value="@item.Id"/>
                         <button type="submit" class="btn btn-primary">Select</button>
                     </form>
                     <form method="post" asp-page-handler="Delete" style="display: inline;">
                         @Html.AntiForgeryToken()
-                        <input type="hidden" name="DeleteGameName" value="@item"/>
+                        <input type="hidden" name="DeleteGameId" value="@item.Id"/>
+                        <input type="hidden" name="DeleteGameToken" value="@item.ConcurrencyToken"/>
                         <button type="submit" class="btn btn-danger">Delete</button>
                     </form>
                 </td>

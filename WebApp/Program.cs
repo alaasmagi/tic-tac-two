@@ -1,21 +1,12 @@
-using DAL;
-using GameBrain;
-using Microsoft.EntityFrameworkCore;
+using WebApp.Configuration;
+
+DotEnv.Load();
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = $"Data Source={FileHelper.BasePath}app.db";
-
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(connectionString));
-
-builder.Services.AddScoped<IConfigRepository, ConfigRepositoryJson>();
-//builder.Services.AddScoped<IConfigRepository, ConfigRepositoryDb>();
-builder.Services.AddScoped<IGameRepository, GameRepositoryJson>();
-//builder.Services.AddScoped<IGameRepository, GameRepositoryDb>();
-builder.Services.AddSingleton<GameEngine>();
-builder.Services.AddSingleton<AiStrategyFactory>();
-builder.Services.AddSingleton<AiBrain>();
+builder.Services.AddPersistence();
+builder.Services.AddApplicationServices();
+builder.Services.AddWebMappers();
 
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 builder.Services.AddSession();

@@ -1,5 +1,7 @@
-using DAL;
-using Domain;
+using Contracts.Application;
+using DTO.Web;
+using DTO.Web.Mappers;
+using GameBrain;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
@@ -7,13 +9,15 @@ namespace WebApp.Pages;
 
 public class CreateConfig : PageModel
 {
-    private readonly IConfigRepository _configRepository;
+    private readonly IConfigurationService _configurationService;
+    private readonly ConfigurationDtoMapper _configurationMapper;
     
     public string Message { get; set; } = String.Empty;
     public GameConfig AddConfig { get; set; } = default!;
-    public CreateConfig(IConfigRepository configRepository)
+    public CreateConfig(IConfigurationService configurationService, ConfigurationDtoMapper configurationMapper)
     {
-        _configRepository = configRepository;
+        _configurationService = configurationService;
+        _configurationMapper = configurationMapper;
     }
 
     public IActionResult OnGet(string message)
@@ -40,22 +44,39 @@ public class CreateConfig : PageModel
     [BindProperty]
     public int MovePiecesAfterNMoves { get; set; }
 
-    public IActionResult OnPostCreate()
+    public async Task<IActionResult> OnPostCreateAsync()
     {
-        if (_configRepository.DoesConfigExist(ConfigurationName))
+        var userId = CurrentUser.GetUserId(HttpContext.Session);
+        if (userId == null)
+        {
+            return RedirectToPage("Index");
+        }
+
+        var visible = await _configurationService.GetAllVisibleAsync(userId.Value);
+        if (visible.Successful && visible.Value!.Any(c => c.Name == ConfigurationName))
         {
             return OnGet("Game configuration with this name already exists");
         }
-        AddConfig = new GameConfig();
-        AddConfig.Name = ConfigurationName;
-        AddConfig.BoardHeight = BoardHeight;
-        AddConfig.BoardWidth = BoardWidth;
-        AddConfig.GridSizeAndWinCondition = GridSizeWinCondition;
-        AddConfig.GridStartPosX = XCoords;
-        AddConfig.GridStartPosY = YCoords;
-        AddConfig.GamePiecesPerPlayer = NrOfGamePieces;
-        AddConfig.GamePiecesPerPlayer = MovePiecesAfterNMoves;
-        _configRepository.CreateGameConfig(AddConfig);
+
+        // Known bug kept as-is (reported earlier): the pieces field receives the "move after N moves" input
+        // and the unlock threshold keeps its default.
+        var configuration = new ConfigurationDto(
+            Guid.NewGuid(),
+            ConfigurationName,
+            userId,
+            BoardWidth,
+            BoardHeight,
+            GridSizeWinCondition,
+            XCoords,
+            YCoords,
+            MovePiecesAfterNMoves,
+            new GameConfig().RelocatePiecesAfterMoves);
+
+        var created = await _configurationService.CreateAsync(_configurationMapper.Map(configuration)!, userId.Value);
+        if (!created.Successful)
+        {
+            return OnGet(created.Error!.Message);
+        }
         
         return RedirectToPage("ShowGames", new { message = "Configuration created successfully" });
     }

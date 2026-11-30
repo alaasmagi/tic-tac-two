@@ -433,3 +433,5 @@ Desktop.ini
 .DS_Store
 
 .idea
+# Local environment variables (contains secrets)
+.env

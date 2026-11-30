@@ -1,6 +1,4 @@
 using System.Drawing;
-using DAL;
-using Domain;
 using GameBrain;
 using MenuSystem;
 
@@ -9,16 +7,11 @@ namespace ConsoleApp;
 
 public static class GameController
 {
-    private static IConfigRepository _configRepository = default!;
-    private static IGameRepository _gameRepository = default!;
     private static readonly GameEngine Engine = new();
     private static readonly AiBrain Ai = new(Engine, new AiStrategyFactory(Engine));
 
-    public static string StartNewGameLoop(IConfigRepository configRepository, IGameRepository gameRepository)
+    public static string StartNewGameLoop()
     {
-        _configRepository = configRepository;
-        _gameRepository = gameRepository;
-
         EGameMode gameMode = ChooseGameMode();
         GetPlayerNames(gameMode, out string playerA, out string playerB);
         EAiDifficulty? playerXDifficulty = gameMode == EGameMode.AiVsAi ? ChooseDifficulty("X") : null;
@@ -26,47 +19,15 @@ public static class GameController
             ? ChooseDifficulty("O")
             : null;
         
-        var chosenConfigShortcut = ChooseConfiguration();
-
-        if (!int.TryParse(chosenConfigShortcut, out var configNo))
-        {
-            return chosenConfigShortcut;
-        }
-        
-        var chosenConfig = _configRepository.GetConfigurationByName(
-            _configRepository.GetConfigurationNames()[configNo]
-        );
-        
-        var gameState = Engine.CreateInitialState(chosenConfig);
+        // The console has no persistence, so it only plays the built-in Classical rules (the GameConfig defaults).
+        var gameState = Engine.CreateInitialState(new GameConfig { Name = "Classical" });
         gameState.PlayerXDifficulty = playerXDifficulty;
         gameState.PlayerODifficulty = playerODifficulty;
-        var gameInstance = new GameSession(gameState, gameMode, playerA, playerB, string.Empty);
+        var gameInstance = new GameSession(gameState, gameMode, playerA, playerB);
         
         return GameplayLoop(gameInstance, string.Empty);
     }
     
-    public static string LoadExistingGameLoop(IConfigRepository configRepository, IGameRepository gameRepository)
-    {
-        _configRepository = configRepository;
-        _gameRepository = gameRepository;
-
-        string playerName = AskForPlayerName("one of the player");
-        var chosenSaveGameShortcut = ChooseSaveGame(playerName);
-        
-        int saveGameOption = int.Parse(chosenSaveGameShortcut);
-        if (saveGameOption == -1)
-        {
-            return "";
-        }
-        
-        _gameRepository.LoadGame(_gameRepository.GetSaveGameNames(playerName)[saveGameOption], 
-            out GameState chosenSaveGame, out string playerA, out string playerB, out EGameMode gameMode);
-        var gameInstance = new GameSession(chosenSaveGame, gameMode, playerA, playerB,
-            _gameRepository.GetSaveGameNames(playerName)[saveGameOption]);
-        
-        return GameplayLoop(gameInstance, string.Empty);
-    }
-
     private static string GameplayLoop(GameSession gameInstance, string message)
     {
         ConsoleUI.Visualizer.DrawBoard(gameInstance.State);
@@ -88,57 +49,6 @@ public static class GameController
         }
 
         return string.Empty;
-    }
-
-    private static string ChooseConfiguration()
-    {
-        var configMenuItems = new List<MenuItem>();
-
-        for (var i = 0; i < _configRepository.GetConfigurationNames().Count; i++)
-        {
-            var returnValue = i.ToString();
-            configMenuItems.Add(new MenuItem()
-            {
-                Title = _configRepository.GetConfigurationNames()[i],
-                Shortcut = (i + 1).ToString(),
-                MenuItemAction = () => returnValue
-            });
-        }
-
-        var configMenu = new Menu(EMenuLevel.Secondary,
-            "Choose game config",
-            configMenuItems, listMenuFlag: true);
-
-        return  configMenu.Run();
-    }
-    
-    private static string ChooseSaveGame(string playerName)
-    {
-
-        if (_gameRepository.GetSaveGameNames(playerName).Count == 0)
-        {
-            Console.WriteLine("No saved games found");
-            return "-1";
-        }
-        
-        var saveGameMenuItems = new List<MenuItem>();
-
-        for (var i = 0; i < _gameRepository.GetSaveGameNames(playerName).Count; i++)
-        {
-            var returnValue = i.ToString();
-            saveGameMenuItems.Add(new MenuItem()
-            {
-                Title = _gameRepository.GetSaveGameNames(playerName)[i],
-                Shortcut = (i + 1).ToString(),
-                MenuItemAction = () => returnValue
-            });
-        }
-
-        var saveGameMenu = new Menu(EMenuLevel.Secondary,
-            "Choose your savegame",
-            saveGameMenuItems, listMenuFlag: true);
-
-        return  saveGameMenu.Run();
     }
 
     private static EGameMode ChooseGameMode()
@@ -309,23 +219,6 @@ public static class GameController
         });
         actions.Add(new MenuItem()
         {
-            Shortcut = "S",
-            Title = "Save the current game and exit",
-            MenuItemAction = () =>
-            {
-                _gameRepository.SaveGame(
-                    gameInstance.SaveGameName,
-                    gameInstance.State.ToJsonString(),
-                    gameInstance.State.GameConfiguration.Name,
-                    gameInstance.PlayerAName,
-                    gameInstance.PlayerBName,
-                    gameInstance.GameMode
-                );
-                return string.Empty;
-            }
-        });
-        actions.Add(new MenuItem()
-        {
             Shortcut = "R",
             Title = "Reset the game",
             MenuItemAction = () =>
@@ -389,15 +282,12 @@ public static class GameController
         {
             case EGameStatus.XWins:
                 HandleGameEnd("X won the game! Congrats!");
-                _gameRepository.DeleteGame(gameInstance.SaveGameName);
                 break;
             case EGameStatus.OWins:
                 HandleGameEnd("O won the game! Congrats!");
-                _gameRepository.DeleteGame(gameInstance.SaveGameName);
                 break;
             case EGameStatus.Tie:
                 HandleGameEnd("It's a tie! Maybe a new game will sort it out!");
-                _gameRepository.DeleteGame(gameInstance.SaveGameName);
                 break;
             case EGameStatus.UnFinished:
                 break;
