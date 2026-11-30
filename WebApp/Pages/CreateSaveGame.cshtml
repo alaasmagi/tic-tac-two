@@ -35,6 +35,20 @@
                     <label for="PlayerB">Enter Player B name:</label>
                     <input type="text" id="PlayerB" name="PlayerB" class="form-control" placeholder="eg. coolusername123" required/>
                 </div>
+                <div class="form-group" id="PlayerXDifficultyGroup">
+                    <label for="PlayerXDifficultyInput">Computer X (Player A) difficulty:</label>
+                    <select name="PlayerXDifficultyInput" id="PlayerXDifficultyInput">
+                        <option value="0" selected>Easy</option>
+                        <option value="1">Hard</option>
+                    </select>
+                </div>
+                <div class="form-group" id="PlayerODifficultyGroup">
+                    <label for="PlayerODifficultyInput">Computer O (Player B) difficulty:</label>
+                    <select name="PlayerODifficultyInput" id="PlayerODifficultyInput">
+                        <option value="0" selected>Easy</option>
+                        <option value="1">Hard</option>
+                    </select>
+                </div>
                 <div class="form-group">
                     <label for="Configuration">Select gameplay configuration:</label>
                     <select name="Configuration" id="Configuration" required>
@@ -61,8 +75,12 @@
         const playerA = document.getElementById('PlayerA');
         const playerB = document.getElementById('PlayerB');
         const submitBtn = document.getElementById('submitBtn');
+        const playerXDifficulty = document.getElementById('PlayerXDifficultyGroup');
+        const playerODifficulty = document.getElementById('PlayerODifficultyGroup');
 
         function updateForm() {
+            playerXDifficulty.hidden = gameMode.value !== "2";
+            playerODifficulty.hidden = gameMode.value !== "0" && gameMode.value !== "2";
             switch (gameMode.value) {
                 case "2":
                     playerA.value = "AI";
