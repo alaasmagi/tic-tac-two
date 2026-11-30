@@ -16,6 +16,12 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Domain", "Domain\Domain.csp
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tests", "Tests\Tests.csproj", "{1181983D-BF4E-43B8-9362-6C7D0DD95519}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Contracts", "Contracts\Contracts.csproj", "{2E99B434-3439-4386-9DF0-C570F2A4109B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DTO", "DTO\DTO.csproj", "{405E29E3-73B5-4B87-82D7-C96504D62B83}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Application", "Application\Application.csproj", "{9C0A9EC6-D28D-41EE-B562-64606A4979EF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -54,5 +60,17 @@ Global
 		{1181983D-BF4E-43B8-9362-6C7D0DD95519}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{1181983D-BF4E-43B8-9362-6C7D0DD95519}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{1181983D-BF4E-43B8-9362-6C7D0DD95519}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2E99B434-3439-4386-9DF0-C570F2A4109B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2E99B434-3439-4386-9DF0-C570F2A4109B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2E99B434-3439-4386-9DF0-C570F2A4109B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2E99B434-3439-4386-9DF0-C570F2A4109B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{405E29E3-73B5-4B87-82D7-C96504D62B83}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{405E29E3-73B5-4B87-82D7-C96504D62B83}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{405E29E3-73B5-4B87-82D7-C96504D62B83}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{405E29E3-73B5-4B87-82D7-C96504D62B83}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9C0A9EC6-D28D-41EE-B562-64606A4979EF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9C0A9EC6-D28D-41EE-B562-64606A4979EF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9C0A9EC6-D28D-41EE-B562-64606A4979EF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9C0A9EC6-D28D-41EE-B562-64606A4979EF}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

@@ -1,5 +1,5 @@
 @page
-@using Domain
+@using GameBrain
 @using Microsoft.EntityFrameworkCore
 @model WebApp.Pages.CreateSaveGame
 
@@ -50,11 +50,11 @@
                     </select>
                 </div>
                 <div class="form-group">
-                    <label for="Configuration">Select gameplay configuration:</label>
-                    <select name="Configuration" id="Configuration" required>
-                        @foreach (var configuration in Model.ConfigurationNames)
+                    <label for="ConfigurationId">Select gameplay configuration:</label>
+                    <select name="ConfigurationId" id="ConfigurationId" required>
+                        @foreach (var configuration in Model.Configurations)
                         {
-                            <option value="@configuration">@configuration</option>
+                            <option value="@configuration.Id">@configuration.Name</option>
                         }
                     </select>
                 </div>

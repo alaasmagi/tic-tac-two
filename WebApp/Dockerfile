@@ -9,6 +9,9 @@ ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 COPY ["WebApp/WebApp.csproj", "WebApp/"]
 COPY ["DAL/DAL.csproj", "DAL/"]
+COPY ["Contracts/Contracts.csproj", "Contracts/"]
+COPY ["Application/Application.csproj", "Application/"]
+COPY ["DTO/DTO.csproj", "DTO/"]
 COPY ["Domain/Domain.csproj", "Domain/"]
 COPY ["GameBrain/GameBrain.csproj", "GameBrain/"]
 RUN dotnet restore "WebApp/WebApp.csproj"

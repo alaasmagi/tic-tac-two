@@ -1,4 +1,6 @@
-using DAL;
+using Contracts.Application;
+using DTO.Web;
+using DTO.Web.Mappers;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
@@ -6,44 +8,49 @@ namespace WebApp.Pages;
 
 public class ShowGames : PageModel
 {
-    private readonly IGameRepository _gameRepository;
+    private readonly IGameService _gameService;
+    private readonly GameDtoMapper _gameMapper;
     
     public string Username { get; set; } = string.Empty;
-    public List<string> SaveGames { get; set; } = new List<string>();
+    public List<GameDto> Games { get; set; } = new List<GameDto>();
     public string Message { get; set; } = string.Empty;
     
-    public ShowGames(IGameRepository gameRepository)
+    public ShowGames(IGameService gameService, GameDtoMapper gameMapper)
     {
-        _gameRepository = gameRepository;
+        _gameService = gameService;
+        _gameMapper = gameMapper;
     }
     
-    public IActionResult OnGet(string message)
+    public async Task<IActionResult> OnGetAsync(string message)
     {
-        Username = HttpContext.Session.GetString("Username")!;
+        var userId = CurrentUser.GetUserId(HttpContext.Session);
+        Username = CurrentUser.GetUsername(HttpContext.Session);
         Message = message;
-        if (string.IsNullOrEmpty(Username))
+        if (userId == null)
         {
             return RedirectToPage("Index");
         }
-        SaveGames = _gameRepository.GetSaveGameNames(Username);
+
+        var games = await _gameService.GetAllForUserAsync(userId.Value);
+        Games = games.Successful ? _gameMapper.Map(games.Value)!.ToList() : [];
         return Page();
     }
 
     [BindProperty]
-    public string DeleteGameName { get; set; } = string.Empty;
-    public IActionResult OnPostDelete()
+    public Guid DeleteGameId { get; set; }
+    [BindProperty]
+    public string DeleteGameToken { get; set; } = string.Empty;
+    public async Task<IActionResult> OnPostDeleteAsync()
     {
-        _gameRepository.DeleteGame(DeleteGameName);
-        return OnGet("Save game deleted successfully");
+        var removed = await _gameService.RemoveAsync(DeleteGameId, DeleteGameToken);
+        return await OnGetAsync(removed.Successful ? "Save game deleted successfully" : removed.Error!.Message);
     }
 
     [BindProperty]
-    public string SelectedGameName { get; set; } = string.Empty;
+    public Guid SelectedGameId { get; set; }
     public IActionResult OnPostSelect()
     {
-        Username = HttpContext.Session.GetString("Username")!;
-        HttpContext.Session.SetString("SaveGameName", SelectedGameName);
+        HttpContext.Session.SetString("GameId", SelectedGameId.ToString());
         return RedirectToPage("GameBoard", new { message = "Save game loaded successfully" });
     }
 }
-

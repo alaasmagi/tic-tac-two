@@ -26,14 +26,17 @@
         {
             <tr>
                 <td>
-                    @Html.DisplayFor(modelItem => item)
+                    @item.Name
                 </td>
                 <td>
-                    <form method="post" asp-page-handler="Delete" style="display: inline;">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="DeleteConfiguration" value="@item"/>
-                        <button type="submit" class="btn btn-danger">Delete</button>
-                    </form>
+                    @if (!item.IsBuiltIn)
+                    {
+                        <form method="post" asp-page-handler="Delete" style="display: inline;">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="DeleteConfigurationId" value="@item.Id"/>
+                            <button type="submit" class="btn btn-danger">Delete</button>
+                        </form>
+                    }
                 </td>
             </tr>
         }

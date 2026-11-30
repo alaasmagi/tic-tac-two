@@ -9,17 +9,8 @@
 
     <ItemGroup>
       <ProjectReference Include="..\ConsoleUI\ConsoleUI.csproj" />
-      <ProjectReference Include="..\DAL\DAL.csproj" />
-      <ProjectReference Include="..\Domain\Domain.csproj" />
       <ProjectReference Include="..\GameBrain\GameBrain.csproj" />
       <ProjectReference Include="..\MenuSystem\MenuSystem.csproj" />
-    </ItemGroup>
-
-    <ItemGroup>
-      <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
-        <PrivateAssets>all</PrivateAssets>
-        <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-      </PackageReference>
     </ItemGroup>
 
 </Project>

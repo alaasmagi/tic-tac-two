@@ -1,4 +1,6 @@
-using DAL;
+using Contracts.Application;
+using DTO.Web;
+using DTO.Web.Mappers;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
@@ -6,28 +8,44 @@ namespace WebApp.Pages;
 
 public class ViewConfigurations : PageModel
 {
-    private readonly IConfigRepository _configRepository;
-    public List<string> Configurations { get; set; } = new List<string>();
+    private readonly IConfigurationService _configurationService;
+    private readonly ConfigurationDtoMapper _configurationMapper;
+    public List<ConfigurationDto> Configurations { get; set; } = new List<ConfigurationDto>();
     public string Message { get; set; } = string.Empty;
     
-    public ViewConfigurations(IConfigRepository configRepository)
+    public ViewConfigurations(IConfigurationService configurationService, ConfigurationDtoMapper configurationMapper)
     {
-        _configRepository = configRepository;
+        _configurationService = configurationService;
+        _configurationMapper = configurationMapper;
     }
     
-    public IActionResult OnGet(string message)
+    public async Task<IActionResult> OnGetAsync(string message)
     {
+        var userId = CurrentUser.GetUserId(HttpContext.Session);
+        if (userId == null)
+        {
+            return RedirectToPage("Index");
+        }
+
         Message = message;
-        Configurations = _configRepository.GetConfigurationNames();
+        var configurations = await _configurationService.GetAllVisibleAsync(userId.Value);
+        Configurations = configurations.Successful ? _configurationMapper.Map(configurations.Value)!.ToList() : [];
         return Page();
     }
 
     [BindProperty]
-    public string DeleteConfiguration { get; set; } = string.Empty;
-    public IActionResult OnPostDelete()
+    public Guid DeleteConfigurationId { get; set; }
+    public async Task<IActionResult> OnPostDeleteAsync()
     {
-        _configRepository.DeleteConfig(DeleteConfiguration);
-        return OnGet("Configuration deleted successfully");
+        var userId = CurrentUser.GetUserId(HttpContext.Session);
+        if (userId == null)
+        {
+            return RedirectToPage("Index");
+        }
+
+        var removed = await _configurationService.RemoveOwnedAsync(DeleteConfigurationId, userId.Value);
+        return await OnGetAsync(removed.Successful
+            ? "Configuration deleted successfully"
+            : $"Configuration was not deleted: {removed.Error!.Message}");
     }
-    
 }

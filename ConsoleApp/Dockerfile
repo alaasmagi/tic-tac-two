@@ -8,8 +8,6 @@ WORKDIR /src
 COPY ["ConsoleApp/ConsoleApp.csproj", "ConsoleApp/"]
 COPY ["ConsoleUI/ConsoleUI.csproj", "ConsoleUI/"]
 COPY ["GameBrain/GameBrain.csproj", "GameBrain/"]
-COPY ["Domain/Domain.csproj", "Domain/"]
-COPY ["DAL/DAL.csproj", "DAL/"]
 COPY ["MenuSystem/MenuSystem.csproj", "MenuSystem/"]
 RUN dotnet restore "ConsoleApp/ConsoleApp.csproj"
 COPY . .
