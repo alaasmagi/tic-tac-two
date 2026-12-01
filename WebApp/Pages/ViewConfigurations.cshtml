@@ -34,6 +34,7 @@
                         <form method="post" asp-page-handler="Delete" style="display: inline;">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="DeleteConfigurationId" value="@item.Id"/>
+                            <input type="hidden" name="DeleteConfigurationVersion" value="@item.Version"/>
                             <button type="submit" class="btn btn-danger">Delete</button>
                         </form>
                     }

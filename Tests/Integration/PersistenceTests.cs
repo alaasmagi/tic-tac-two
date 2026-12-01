@@ -207,7 +207,7 @@ public class PersistenceTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task RemoveOwnedConfiguration_IsForbiddenForOthersAndBuiltIns_AndReportsUseByGames()
+    public async Task RemoveOwnedConfiguration_IsHiddenFromOthersForbiddenForBuiltIns_AndReportsUseByGames()
     {
         AppUser owner;
         AppUser other;
@@ -222,17 +222,20 @@ public class PersistenceTests(PostgresFixture fixture)
         }
 
         await using var scope = fixture.CreateScope();
-        var byOther = await scope.Configurations.RemoveOwnedAsync(configuration.Id, other.Id);
-        var builtIn = await scope.Configurations.RemoveOwnedAsync(AppDbContext.ClassicalConfigurationId, owner.Id);
-        var whileUsed = await scope.Configurations.RemoveOwnedAsync(configuration.Id, owner.Id);
+        var byOther = await scope.Configurations.RemoveOwnedAsync(configuration.Id, other.Id, configuration.ConcurrencyToken);
+        var builtIn = await scope.Configurations.RemoveOwnedAsync(AppDbContext.ClassicalConfigurationId, owner.Id,
+            "built-in-classical");
+        var whileUsed = await scope.Configurations.RemoveOwnedAsync(configuration.Id, owner.Id,
+            configuration.ConcurrencyToken);
 
-        Assert.Equal(ErrorDefaults.Codes.Forbidden, byOther.Error!.Code);
+        Assert.Equal(ErrorDefaults.Codes.NotFound, byOther.Error!.Code);
         Assert.Equal(ErrorDefaults.Codes.Forbidden, builtIn.Error!.Code);
         Assert.Equal(ErrorDefaults.Codes.SaveFailed, whileUsed.Error!.Code);
 
         await using var later = fixture.CreateScope();
         await later.Games.RemoveAsync(game.Id, game.ConcurrencyToken);
-        var afterGameRemoved = await later.Configurations.RemoveOwnedAsync(configuration.Id, owner.Id);
+        var afterGameRemoved = await later.Configurations.RemoveOwnedAsync(configuration.Id, owner.Id,
+            configuration.ConcurrencyToken);
         Assert.True(afterGameRemoved.Successful, afterGameRemoved.Error?.Message);
     }
 
@@ -254,19 +257,22 @@ public class PersistenceTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task UpsertByDisplayName_CreatesOnceThenReusesAndTouchesLastSeen()
+    public async Task SyncFromToken_CreatesWithSubAsIdThenUpdatesNameButNotLastSeenOnEveryRequest()
     {
-        var name = $"login-{Guid.NewGuid():N}";
-        await using var firstLogin = fixture.CreateScope();
-        await using var secondLogin = fixture.CreateScope();
+        var sub = Guid.NewGuid();
+        await using var firstRequest = fixture.CreateScope();
+        await using var secondRequest = fixture.CreateScope();
+        await using var renamedRequest = fixture.CreateScope();
 
-        var first = await firstLogin.Users.UpsertByDisplayNameAsync(name);
-        var second = await secondLogin.Users.UpsertByDisplayNameAsync(name);
+        var first = await firstRequest.Users.SyncFromTokenAsync(sub, "Alice");
+        var second = await secondRequest.Users.SyncFromTokenAsync(sub, "Alice");
+        var renamed = await renamedRequest.Users.SyncFromTokenAsync(sub, "Alice Smith");
 
-        Assert.True(first.Successful && second.Successful);
-        Assert.Equal(first.Value!.Id, second.Value!.Id);
-        Assert.True(second.Value.LastSeenAt >= first.Value.LastSeenAt);
-        Assert.Equal(first.Value.CreatedAt, second.Value.CreatedAt);
+        Assert.True(first.Successful && second.Successful && renamed.Successful);
+        Assert.Equal(sub, first.Value!.Id);
+        Assert.Equal(first.Value.LastSeenAt, second.Value!.LastSeenAt);
+        Assert.Equal("Alice Smith", renamed.Value!.DisplayName);
+        Assert.Equal(first.Value.CreatedAt, renamed.Value.CreatedAt);
     }
 
     private static Configuration OwnedConfiguration(Guid ownerId) => new()

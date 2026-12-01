@@ -3,7 +3,7 @@ using Base.Domain;
 
 namespace DTO.DataAccess;
 
-public class ConfigurationEntity : BaseEntity
+public class ConfigurationEntity : BaseEntityWithConcurrency
 {
     [Required]
     [MaxLength(128)]

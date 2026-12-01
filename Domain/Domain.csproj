@@ -12,7 +12,7 @@
     </ItemGroup>
 
     <ItemGroup>
-      <PackageReference Include="alaasmagi.Base.Domain" Version="1.8.0" />
+      <PackageReference Include="alaasmagi.Base.Domain" Version="1.9.0" />
     </ItemGroup>
 
 </Project>

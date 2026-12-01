@@ -42,7 +42,6 @@ public static class ServiceConfiguration
 
         services.AddSingleton<GameEngine>();
         services.AddSingleton<AiStrategyFactory>();
-        services.AddSingleton<AiBrain>();
         return services;
     }
 
@@ -51,6 +50,11 @@ public static class ServiceConfiguration
         services.AddSingleton<AppUserDtoMapper>();
         services.AddSingleton<ConfigurationDtoMapper>();
         services.AddSingleton<GameDtoMapper>();
+        services.AddSingleton<ConfigurationRequestDtoMapper>();
+        services.AddSingleton<CreateGameRequestDtoMapper>();
+        services.AddSingleton<MoveDtoMapper>();
+        services.AddSingleton<GameViewDtoMapper>();
+        services.AddSingleton<MoveRequestDtoMapper>();
         return services;
     }
 }
