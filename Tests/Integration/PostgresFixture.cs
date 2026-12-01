@@ -1,5 +1,4 @@
 using Application;
-using Application.Mappers;
 using DAL;
 using Domain;
 using GameBrain;
@@ -33,13 +32,13 @@ public class PostgresFixture : IAsyncLifetime
         public AppDbContext Context { get; } = context;
 
         public AppUserService Users { get; } = new(new AppUow(context),
-            new AppUserRepository(context, new AppUserEntityMapper()), new IdentityMapper<AppUser>());
+            new AppUserRepository(context, new AppUserEntityMapper()));
 
         public ConfigurationService Configurations { get; } = new(new AppUow(context),
-            new ConfigurationRepository(context, new ConfigurationEntityMapper()), new IdentityMapper<Configuration>());
+            new ConfigurationRepository(context, new ConfigurationEntityMapper()));
 
         public GameService Games { get; } = new(new AppUow(context),
-            new GameRepository(context, new GameEntityMapper()), new IdentityMapper<Game>(),
+            new GameRepository(context, new GameEntityMapper()),
             new ConfigurationRepository(context, new ConfigurationEntityMapper()),
             new AppUserRepository(context, new AppUserEntityMapper()), new GameEngine(),
             new AiStrategyFactory(new GameEngine()));

@@ -7,8 +7,8 @@ using Domain;
 
 namespace Application;
 
-public class AppUserService(IBaseUow serviceUow, IAppUserRepository serviceRepository, IMapper<AppUser, AppUser> serviceMapper)
-    : BaseService<AppUser, AppUser, IAppUserRepository>(serviceUow, serviceRepository, serviceMapper), IAppUserService
+public class AppUserService(IBaseUow serviceUow, IAppUserRepository serviceRepository)
+    : BaseService<AppUser, IAppUserRepository>(serviceUow, serviceRepository), IAppUserService
 {
     // Every authenticated request syncs the user; LastSeenAt is only written this often to avoid a write per request.
     private static readonly TimeSpan LastSeenRefreshInterval = TimeSpan.FromMinutes(5);

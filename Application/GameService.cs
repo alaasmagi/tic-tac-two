@@ -13,12 +13,11 @@ namespace Application;
 public class GameService(
     IBaseUow serviceUow,
     IGameRepository serviceRepository,
-    IMapper<Game, Game> serviceMapper,
     IConfigurationRepository configurationRepository,
     IAppUserRepository appUserRepository,
     GameEngine engine,
     AiStrategyFactory strategyFactory)
-    : BaseService<Game, Game, IGameRepository>(serviceUow, serviceRepository, serviceMapper), IGameService
+    : BaseService<Game, IGameRepository>(serviceUow, serviceRepository), IGameService
 {
     public Task<IMethodResponse<IEnumerable<Game>>> GetAllForUserAsync(Guid userId) =>
         ServiceRepository.GetAllForUserAsync(userId);

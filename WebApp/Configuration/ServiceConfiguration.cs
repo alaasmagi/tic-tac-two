@@ -1,11 +1,8 @@
 using Application;
-using Application.Mappers;
 using Base.Contracts.DataAccess;
-using Base.Contracts.DTO;
 using Contracts.Application;
 using Contracts.DataAccess;
 using DAL;
-using Domain;
 using DTO.DataAccess.Mappers;
 using DTO.Web.Mappers;
 using GameBrain;
@@ -32,9 +29,6 @@ public static class ServiceConfiguration
 
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
-        services.AddScoped<IMapper<AppUser, AppUser>, IdentityMapper<AppUser>>();
-        services.AddScoped<IMapper<Domain.Configuration, Domain.Configuration>, IdentityMapper<Domain.Configuration>>();
-        services.AddScoped<IMapper<Game, Game>, IdentityMapper<Game>>();
 
         services.AddScoped<IAppUserService, AppUserService>();
         services.AddScoped<IConfigurationService, ConfigurationService>();

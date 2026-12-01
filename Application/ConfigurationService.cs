@@ -10,9 +10,8 @@ namespace Application;
 
 public class ConfigurationService(
     IBaseUow serviceUow,
-    IConfigurationRepository serviceRepository,
-    IMapper<Configuration, Configuration> serviceMapper)
-    : BaseService<Configuration, Configuration, IConfigurationRepository>(serviceUow, serviceRepository, serviceMapper),
+    IConfigurationRepository serviceRepository)
+    : BaseService<Configuration, IConfigurationRepository>(serviceUow, serviceRepository),
         IConfigurationService
 {
     public Task<IMethodResponse<IEnumerable<Configuration>>> GetAllVisibleAsync(Guid userId) =>

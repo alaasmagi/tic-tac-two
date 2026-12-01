@@ -1,4 +1,3 @@
-using Application.Mappers;
 using Domain;
 using DTO.DataAccess;
 using DTO.DataAccess.Mappers;
@@ -122,14 +121,5 @@ public class MapperTests
 
         Assert.True(configuration.IsBuiltIn);
         Assert.Equal(new GameConfig { Name = "Classical" }.ToJsonString(), configuration.ToGameConfig().ToJsonString());
-    }
-
-    [Fact]
-    public void IdentityMapper_ReturnsTheSameInstance()
-    {
-        var mapper = new IdentityMapper<AppUser>();
-        var user = new AppUser { DisplayName = "x" };
-
-        Assert.Same(user, mapper.Map(user));
     }
 }
