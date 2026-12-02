@@ -7,12 +7,12 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deploy-tic-tac-two
+  group: deploy-tictactwo
   cancel-in-progress: true
 
 env:
-  IMAGE_NAME: tic-tac-two
-  REMOTE_APP_DIR: /opt/tic-tac-two
+  IMAGE_NAME: tictactwo
+  REMOTE_APP_DIR: /opt/tictactwo
   APP_PORT: "8080"
   HOST_PORT: "8080"
 
@@ -45,10 +45,22 @@ jobs:
           APP_PORT: ${{ secrets.APP_PORT || env.APP_PORT }}
           HOST_PORT: ${{ secrets.HOST_PORT || env.HOST_PORT }}
           DATABASE_CONNECTION_STRING: ${{ secrets.DATABASE_CONNECTION_STRING }}
+          KEYCLOAK_AUTHORITY: ${{ secrets.KEYCLOAK_AUTHORITY }}
+          KEYCLOAK_CLIENT_ID: ${{ secrets.KEYCLOAK_CLIENT_ID }}
+          KEYCLOAK_CLIENT_SECRET: ${{ secrets.KEYCLOAK_CLIENT_SECRET }}
+          KEYCLOAK_AUDIENCE: ${{ secrets.KEYCLOAK_AUDIENCE }}
+          RATE_LIMIT_PERMIT_LIMIT: ${{ secrets.RATE_LIMIT_PERMIT_LIMIT }}
+          RATE_LIMIT_WINDOW_SECONDS: ${{ secrets.RATE_LIMIT_WINDOW_SECONDS }}
         run: |
           set -euo pipefail
 
           : "${DATABASE_CONNECTION_STRING:?DATABASE_CONNECTION_STRING is required}"
+          : "${KEYCLOAK_AUTHORITY:?KEYCLOAK_AUTHORITY is required}"
+          : "${KEYCLOAK_CLIENT_ID:?KEYCLOAK_CLIENT_ID is required}"
+          : "${KEYCLOAK_CLIENT_SECRET:?KEYCLOAK_CLIENT_SECRET is required}"
+          : "${KEYCLOAK_AUDIENCE:?KEYCLOAK_AUDIENCE is required}"
+          : "${RATE_LIMIT_PERMIT_LIMIT:?RATE_LIMIT_PERMIT_LIMIT is required}"
+          : "${RATE_LIMIT_WINDOW_SECONDS:?RATE_LIMIT_WINDOW_SECONDS is required}"
 
           {
             printf 'ASPNETCORE_ENVIRONMENT=%s\n' 'Production'
@@ -56,6 +68,14 @@ jobs:
             printf 'HOST_PORT=%s\n' "${HOST_PORT}"
 
             printf 'DATABASE_CONNECTION_STRING=%s\n' "${DATABASE_CONNECTION_STRING}"
+
+            printf 'KEYCLOAK_AUTHORITY=%s\n' "${KEYCLOAK_AUTHORITY}"
+            printf 'KEYCLOAK_CLIENT_ID=%s\n' "${KEYCLOAK_CLIENT_ID}"
+            printf 'KEYCLOAK_CLIENT_SECRET=%s\n' "${KEYCLOAK_CLIENT_SECRET}"
+            printf 'KEYCLOAK_AUDIENCE=%s\n' "${KEYCLOAK_AUDIENCE}"
+
+            printf 'RATE_LIMIT_PERMIT_LIMIT=%s\n' "${RATE_LIMIT_PERMIT_LIMIT}"
+            printf 'RATE_LIMIT_WINDOW_SECONDS=%s\n' "${RATE_LIMIT_WINDOW_SECONDS}"
           } > .env
 
           chmod 600 .env

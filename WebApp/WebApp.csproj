@@ -24,6 +24,9 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Design" Version="10.0.3" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+    <PackageReference Include="alaasmagi.Base.Authorization" Version="2.0.0" />
+    <PackageReference Include="alaasmagi.Base.Keycloak" Version="2.0.0" />
     </ItemGroup>
 
     <ItemGroup>

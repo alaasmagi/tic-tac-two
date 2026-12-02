@@ -18,7 +18,8 @@ public class ConfigurationEntityMapper : IMapper<Configuration, ConfigurationEnt
             GridStartPosX = entity.GridStartPosX,
             GridStartPosY = entity.GridStartPosY,
             GamePiecesPerPlayer = entity.GamePiecesPerPlayer,
-            RelocatePiecesAfterMoves = entity.RelocatePiecesAfterMoves
+            RelocatePiecesAfterMoves = entity.RelocatePiecesAfterMoves,
+            ConcurrencyToken = entity.ConcurrencyToken
         };
 
     public ConfigurationEntity? Map(Configuration? entity) => entity == null
@@ -34,7 +35,8 @@ public class ConfigurationEntityMapper : IMapper<Configuration, ConfigurationEnt
             GridStartPosX = entity.GridStartPosX,
             GridStartPosY = entity.GridStartPosY,
             GamePiecesPerPlayer = entity.GamePiecesPerPlayer,
-            RelocatePiecesAfterMoves = entity.RelocatePiecesAfterMoves
+            RelocatePiecesAfterMoves = entity.RelocatePiecesAfterMoves,
+            ConcurrencyToken = entity.ConcurrencyToken
         };
 
     public IEnumerable<Configuration>? Map(IEnumerable<ConfigurationEntity>? entities) => entities?.Select(e => Map(e)!);

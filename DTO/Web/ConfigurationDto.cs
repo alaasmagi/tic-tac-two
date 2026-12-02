@@ -10,7 +10,8 @@ public record ConfigurationDto(
     int GridStartPosX,
     int GridStartPosY,
     int GamePiecesPerPlayer,
-    int RelocatePiecesAfterMoves)
+    int RelocatePiecesAfterMoves,
+    string Version)
 {
     public bool IsBuiltIn => OwnerUserId == null;
 }

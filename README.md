@@ -7,6 +7,30 @@
 * Languages and technologies: **Backend: C#, .NET framework, .NET Entity Framework & SQLite  Frontend: Razor pages**
 * Rules of the game can be found [here](https://gamescrafters.berkeley.edu/games.php?game=tictactwo)
 
+## Running locally (Keycloak + Postgres)
+
+Development uses the same Keycloak as production (realm `tictactwo`); there is no local Keycloak container.
+
+1. **Realm** (once): in the Keycloak admin console choose *Create realm* -> *Browse* and import
+   [`keycloak/tictactwo-realm.json`](keycloak/tictactwo-realm.json). It creates:
+   - clients `tictactwo-api` (bearer-only audience), `tictactwo-web` (confidential, code flow) and
+     `tictactwo-mobile` (public, code + PKCE),
+   - the permissions `games.view`, `games.create`, `games.play`, `games.view-all`, `configurations.create`,
+     `configurations.edit`, `configurations.delete` as `tictactwo-api` client roles,
+   - realm roles `player` (default for new users) and `admin`,
+   - test users `test-player` and `test-admin` **without passwords** - set them under *Users -> Credentials*.
+
+   Then open `tictactwo-web` -> *Credentials*, copy the generated client secret, and add your production
+   redirect URIs (`https://<host>/signin-oidc`, post-logout `https://<host>/signout-callback-oidc`) to
+   `tictactwo-web` and the mobile app's redirect URI to `tictactwo-mobile`.
+2. **`.env`**: copy `.env.example` to `.env` and fill in `DATABASE_CONNECTION_STRING`, `KEYCLOAK_AUTHORITY`
+   (`https://<keycloak-host>/realms/tictactwo`), `KEYCLOAK_CLIENT_SECRET` and the other values.
+3. **Database**: apply the migrations (run from `DAL/`, because the empty `dotnet` file in the repo root breaks
+   `dotnet ef` there):
+   `dotnet ef database update --project DAL.csproj --startup-project ../WebApp/WebApp.csproj --context AppDbContext`
+4. **Run**: `dotnet run --project WebApp/WebApp.csproj` and open `http://localhost:5192`. The REST API is under
+   `/api/v1/...` (JWT bearer, audience `tictactwo-api`); the OpenAPI document is at `/openapi/v1.json`.
+
 ## How to run
 
 * The game can be started via terminal/cmd by executing "dotnet run" command in source folder.

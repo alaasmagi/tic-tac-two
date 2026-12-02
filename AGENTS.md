@@ -190,12 +190,12 @@ Write custom behavior only where the feature differs from generic CRUD or messag
 - If a contract doesn't fit the task, seems wrong, is ambiguous, or doesn't cover what's needed - stop and tell me before implementing anything that depends on it. Explain what doesn't fit and why. Never change, extend or reinterpret a contract yourself.
 
 ### Hubs
-- Auth goes through Keycloak (realm: `<app-slug>`). Never implement custom auth.
+- Auth goes through Keycloak (realm: `tictactwo`). Never implement custom auth.
 - **API authentication uses JWT bearer tokens issued by Keycloak only.** No cookies, API keys, basic auth or any other scheme on API endpoints.
 - **MVC views** use Keycloak OpenID Connect login with a cookie session - the only exception. Never use the cookie scheme on API endpoints or the bearer scheme on MVC views.
 - Async communication goes through RabbitMQ using the `Base.Message` envelope. Do not define a new envelope or change exchange/queue topology in code - topology is set up manually.
 - **Errors:** no new exception hierarchies unless asked (see Section 7). Errors are reported to error-hub (GlitchTip), never only to the console. No `try/catch` unless the code can actually handle the error - never swallow exceptions.
-- Email is sent via email-hub commands (`<app-slug>.<action>`), never directly from the app.
+- Email is sent via email-hub commands (`tictactwo.<action>`), never directly from the app.
 - Config comes from environment variables (`APP_SLUG` etc.) - see Section 10. Never hardcode secrets; never commit `.env`.
 
 ## 9. Version Control - HARD Rules
@@ -222,12 +222,12 @@ Write custom behavior only where the feature differs from generic CRUD or messag
 
 ### Docker Compose
 - There is exactly one compose file, `docker-compose.yml`, used both locally and in production. No other compose files (no `compose.yaml`, no `docker-compose.dev.yml`, no override files).
-- It follows this template exactly; only `<app-slug>` changes:
+- It follows this template exactly (app slug `tictactwo`):
   ```yaml
   services:
     web:
-      image: ${IMAGE_NAME:-<app-slug>}:${IMAGE_TAG:-latest}
-      container_name: ${CONTAINER_NAME:-<app-slug>}
+      image: ${IMAGE_NAME:-tictactwo}:${IMAGE_TAG:-latest}
+      container_name: ${CONTAINER_NAME:-tictactwo}
       restart: unless-stopped
       env_file:
         - ${ENV_FILE:-.env}
@@ -243,8 +243,8 @@ Write custom behavior only where the feature differs from generic CRUD or messag
 
 ### Deployment workflow
 - Deployment is done only by `.github/workflows/deploy.yml`, following the standard template:
-  - Triggers: `workflow_dispatch`, and `push` to `main` only when the commit message contains `[DEPLOY]` (see Section 9 - I add `[DEPLOY]` myself). `concurrency` group `deploy-<app-slug>` with `cancel-in-progress: true`.
-  - Workflow-level `env:` holds only `IMAGE_NAME`, `REMOTE_APP_DIR` (`/opt/<app-slug>`), `APP_PORT`, `HOST_PORT`.
+  - Triggers: `workflow_dispatch`, and `push` to `main` only when the commit message contains `[DEPLOY]` (see Section 9 - I add `[DEPLOY]` myself). `concurrency` group `deploy-tictactwo` with `cancel-in-progress: true`.
+  - Workflow-level `env:` holds only `IMAGE_NAME`, `REMOTE_APP_DIR` (`/opt/tictactwo`), `APP_PORT`, `HOST_PORT`.
   - Steps, in order: checkout -> `docker build --pull` tagged `${IMAGE_NAME}:${GITHUB_SHA}` -> `docker save | gzip` -> create `.env` from GitHub secrets (required-value checks, `ASPNETCORE_ENVIRONMENT=Production`, `chmod 600`) -> configure SSH from `VPS_SSH_KEY`/`VPS_HOST`/`VPS_PORT` -> upload `image.tar.gz`, `.env`, `docker-compose.yml` to `REMOTE_APP_DIR` -> on the VPS: `docker load`, create the `proxy` network if missing, `docker compose --env-file .env -f docker-compose.yml up -d --remove-orphans`, `docker image prune -f`.
   - Every shell step uses `set -euo pipefail`.
 - Secrets come only from GitHub secrets. Never echo them, never commit a generated `.env`.

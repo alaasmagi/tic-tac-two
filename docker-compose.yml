@@ -1,7 +1,7 @@
 services:
   web:
-    image: ${IMAGE_NAME:-tic-tac-two}:${IMAGE_TAG:-latest}
-    container_name: ${CONTAINER_NAME:-tic-tac-two}
+    image: ${IMAGE_NAME:-tictactwo}:${IMAGE_TAG:-latest}
+    container_name: ${CONTAINER_NAME:-tictactwo}
     restart: unless-stopped
     env_file:
       - ${ENV_FILE:-.env}

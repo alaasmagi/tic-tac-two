@@ -53,7 +53,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             GridStartPosX = 0,
             GridStartPosY = 0,
             GamePiecesPerPlayer = 4,
-            RelocatePiecesAfterMoves = 4
+            RelocatePiecesAfterMoves = 4,
+            ConcurrencyToken = "built-in-classical"
         });
     }
 }

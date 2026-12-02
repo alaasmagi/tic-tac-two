@@ -1,3 +1,5 @@
+using Base.Authorization;
+using Base.Contracts.Authorization;
 using Contracts.Application;
 using DTO.Web;
 using DTO.Web.Mappers;
@@ -7,15 +9,18 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace WebApp.Pages;
 
+[RequirePermission("configurations", Actions.Create)]
 public class CreateConfig : PageModel
 {
     private readonly IConfigurationService _configurationService;
     private readonly ConfigurationDtoMapper _configurationMapper;
+    private readonly ICurrentUser _currentUser;
     
     public string Message { get; set; } = String.Empty;
     public GameConfig AddConfig { get; set; } = default!;
-    public CreateConfig(IConfigurationService configurationService, ConfigurationDtoMapper configurationMapper)
+    public CreateConfig(IConfigurationService configurationService, ConfigurationDtoMapper configurationMapper, ICurrentUser currentUser)
     {
+        _currentUser = currentUser;
         _configurationService = configurationService;
         _configurationMapper = configurationMapper;
     }
@@ -46,18 +51,7 @@ public class CreateConfig : PageModel
 
     public async Task<IActionResult> OnPostCreateAsync()
     {
-        var userId = CurrentUser.GetUserId(HttpContext.Session);
-        if (userId == null)
-        {
-            return RedirectToPage("Index");
-        }
-
-        var visible = await _configurationService.GetAllVisibleAsync(userId.Value);
-        if (visible.Successful && visible.Value!.Any(c => c.Name == ConfigurationName))
-        {
-            return OnGet("Game configuration with this name already exists");
-        }
-
+        var userId = _currentUser.Id;
         // Known bug kept as-is (reported earlier): the pieces field receives the "move after N moves" input
         // and the unlock threshold keeps its default.
         var configuration = new ConfigurationDto(
@@ -70,9 +64,10 @@ public class CreateConfig : PageModel
             XCoords,
             YCoords,
             MovePiecesAfterNMoves,
-            new GameConfig().RelocatePiecesAfterMoves);
+            new GameConfig().RelocatePiecesAfterMoves,
+            string.Empty);
 
-        var created = await _configurationService.CreateAsync(_configurationMapper.Map(configuration)!, userId.Value);
+        var created = await _configurationService.CreateOwnedAsync(_configurationMapper.Map(configuration)!, userId);
         if (!created.Successful)
         {
             return OnGet(created.Error!.Message);

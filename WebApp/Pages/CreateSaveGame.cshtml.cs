@@ -1,3 +1,5 @@
+using Base.Authorization;
+using Base.Contracts.Authorization;
 using Contracts.Application;
 using DTO.Web;
 using DTO.Web.Mappers;
@@ -7,41 +9,35 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace WebApp.Pages;
 
+[RequirePermission("games", Actions.Create)]
 public class CreateSaveGame : PageModel
 {
     private readonly IGameService _gameService;
     private readonly IConfigurationService _configurationService;
-    private readonly IAppUserService _appUserService;
-    private readonly GameEngine _gameEngine;
-    private readonly GameDtoMapper _gameMapper;
+    private readonly CreateGameRequestDtoMapper _createMapper;
     private readonly ConfigurationDtoMapper _configurationMapper;
+    private readonly ICurrentUser _currentUser;
     
     public List<ConfigurationDto> Configurations { get; set; } = [];
     public string Username { get; set; } = string.Empty;
     public string Message { get; set; } = string.Empty;
     public CreateSaveGame(IGameService gameService, IConfigurationService configurationService,
-        IAppUserService appUserService, GameEngine gameEngine, GameDtoMapper gameMapper,
-        ConfigurationDtoMapper configurationMapper)
+        CreateGameRequestDtoMapper createMapper,
+        ConfigurationDtoMapper configurationMapper, ICurrentUser currentUser)
     {
+        _currentUser = currentUser;
         _gameService = gameService;
         _configurationService = configurationService;
-        _appUserService = appUserService;
-        _gameEngine = gameEngine;
-        _gameMapper = gameMapper;
+        _createMapper = createMapper;
         _configurationMapper = configurationMapper;
     }
     
     public async Task<IActionResult> OnGetAsync(string message)
     {
-        var userId = CurrentUser.GetUserId(HttpContext.Session);
-        if (userId == null)
-        {
-            return RedirectToPage("Index");
-        }
-
-        Username = CurrentUser.GetUsername(HttpContext.Session);
+        var userId = _currentUser.Id;
+        Username = _currentUser.Name ?? string.Empty;
         Message = message;
-        var configurations = await _configurationService.GetAllVisibleAsync(userId.Value);
+        var configurations = await _configurationService.GetAllVisibleAsync(userId);
         Configurations = configurations.Successful ? _configurationMapper.Map(configurations.Value)!.ToList() : [];
         return Page();
     }
@@ -61,12 +57,7 @@ public class CreateSaveGame : PageModel
     public string PlayerODifficultyInput { get; set; } = string.Empty;
     public async Task<IActionResult> OnPostCreateAsync()
     {
-        var userId = CurrentUser.GetUserId(HttpContext.Session);
-        if (userId == null)
-        {
-            return RedirectToPage("Index");
-        }
-
+        var userId = _currentUser.Id;
         EGameMode gameMode = (EGameMode)int.Parse(GameModeInput);
         if (!TryParseDifficulty(PlayerXDifficultyInput, out var playerXDifficulty) ||
             !TryParseDifficulty(PlayerODifficultyInput, out var playerODifficulty))
@@ -74,48 +65,25 @@ public class CreateSaveGame : PageModel
             return RedirectToPage("CreateSaveGame", new { message = "Invalid difficulty" });
         }
 
-        var configuration = await _configurationService.GetByIdAsync(ConfigurationId);
-        if (!configuration.Successful ||
-            (!configuration.Value!.IsBuiltIn && configuration.Value.OwnerUserId != userId))
+        var configuration = await _configurationService.GetVisibleAsync(ConfigurationId, userId);
+        if (!configuration.Successful)
         {
             return RedirectToPage("CreateSaveGame", new { message = "Invalid configuration" });
         }
 
-        Guid? playerOUserId = null;
-        if (gameMode == EGameMode.PlayerVsPlayer)
-        {
-            // TODO(keycloak): the second player is picked by display name until real accounts exist.
-            var playerO = await _appUserService.UpsertByDisplayNameAsync(PlayerB);
-            if (!playerO.Successful)
-            {
-                return RedirectToPage("CreateSaveGame", new { message = "Invalid Player B name" });
-            }
-
-            playerOUserId = playerO.Value!.Id;
-        }
-
-        var gameState = _gameEngine.CreateInitialState(configuration.Value.ToGameConfig());
-        var game = new GameDto(
-            Guid.NewGuid(),
-            $"{PlayerA}_{PlayerB}_{gameMode}_{configuration.Value.Name}_" +
-            DateTime.Now.ToString("yyyy-MM-ddTHH-mm-ss"),
-            configuration.Value.Id,
-            gameMode == EGameMode.AiVsAi ? null : userId,
-            playerOUserId,
-            gameMode == EGameMode.AiVsAi ? playerXDifficulty : null,
-            gameMode is EGameMode.PlayerVsAi or EGameMode.AiVsAi ? playerODifficulty : null,
-            gameState.CurrentStatus,
-            gameState,
-            string.Empty,
-            DateTime.UtcNow);
-
-        var created = await _gameService.CreateAsync(_gameMapper.Map(game)!, userId.Value);
+        var request = new CreateGameRequestDto(
+            $"{PlayerA}_{PlayerB}_{gameMode}_{configuration.Value!.Name}_" + DateTime.Now.ToString("yyyy-MM-ddTHH-mm-ss"),
+            ConfigurationId,
+            gameMode,
+            playerXDifficulty,
+            playerODifficulty);
+        var created = await _gameService.StartAsync(_createMapper.Map(request)!, userId);
         if (!created.Successful)
         {
             return RedirectToPage("CreateSaveGame", new { message = created.Error!.Message });
         }
 
-        HttpContext.Session.SetString("GameId", created.Value!.Id.ToString());
+        HttpContext.Session.SetString("GameId", created.Value!.Game.Id.ToString());
         return RedirectToPage("GameBoard", new { message = "Game created successfully" });
     }
 

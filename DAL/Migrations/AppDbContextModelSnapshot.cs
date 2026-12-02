@@ -69,6 +69,11 @@ namespace DAL.Migrations
                     b.Property<int>("BoardWidth")
                         .HasColumnType("integer");
 
+                    b.Property<string>("ConcurrencyToken")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<int>("GamePiecesPerPlayer")
                         .HasColumnType("integer");
 
@@ -104,6 +109,7 @@ namespace DAL.Migrations
                             Id = new Guid("5b0f3c1e-6a43-4d55-9a3e-2f7c0d1e9a01"),
                             BoardHeight = 5,
                             BoardWidth = 5,
+                            ConcurrencyToken = "built-in-classical",
                             GamePiecesPerPlayer = 4,
                             GridSizeAndWinCondition = 3,
                             GridStartPosX = 0,

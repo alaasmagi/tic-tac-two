@@ -1,3 +1,5 @@
+using Base.Authorization;
+using Base.Contracts.Authorization;
 using System.Drawing;
 using Contracts.Application;
 using DTO.Web;
@@ -8,13 +10,14 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace WebApp.Pages;
 
+[RequirePermission("games", GameActions.Play)]
 public class GameBoard : PageModel
 { 
     private readonly IGameService _gameService;
     private readonly IAppUserService _appUserService;
     private readonly GameEngine _gameEngine;
-    private readonly AiBrain _aiBrain;
     private readonly GameDtoMapper _gameMapper;
+    private readonly ICurrentUser _currentUser;
     
     public string Username { get; set; } = string.Empty;
     public string PlayerALabel { get; set; } = string.Empty;
@@ -26,21 +29,28 @@ public class GameBoard : PageModel
     public string Message { get; set; } = string.Empty;
     
     public GameBoard(IGameService gameService, IAppUserService appUserService, GameEngine gameEngine,
-        AiBrain aiBrain, GameDtoMapper gameMapper)
+        GameDtoMapper gameMapper, ICurrentUser currentUser)
     {
+        _currentUser = currentUser;
         _gameService = gameService;
         _appUserService = appUserService;
         _gameEngine = gameEngine;
-        _aiBrain = aiBrain;
         _gameMapper = gameMapper;
     }
     
-    public async Task<IActionResult> OnGetAsync(string message)
+    // A game link (?id=...) works as the invite: opening an open player-vs-player game joins its O slot.
+    public async Task<IActionResult> OnGetAsync(string message, Guid? id)
     {
         Message = message;
-        Username = CurrentUser.GetUsername(HttpContext.Session);
-        var userId = CurrentUser.GetUserId(HttpContext.Session);
-        if (userId == null || !await LoadGameAsync())
+        Username = _currentUser.Name ?? string.Empty;
+        var userId = _currentUser.Id;
+        if (id != null)
+        {
+            HttpContext.Session.SetString("GameId", id.Value.ToString());
+            await _gameService.JoinAsync(id.Value, userId);
+        }
+
+        if (!await LoadGameAsync())
         {
             return RedirectToPage("ShowGames");
         }
@@ -99,28 +109,28 @@ public class GameBoard : PageModel
         {
             move = new GameMove.Place(nextMove.X, nextMove.Y);
         }
-        var result = _gameEngine.Apply(state, move);
+        // The service also plays the computer's reply in the same request.
+        var result = await _gameService.PlayMoveAsync(Game.Id, _currentUser.Id, move, Game.ConcurrencyToken);
 
         HttpContext.Session.SetString("MoveGrid", string.Empty);
         HttpContext.Session.SetString("ButtonToMove", string.Empty);
         
-        if (!result.IsSuccess)
-        {
-            return RedirectToPage("GameBoard", new { message = "Forbidden move" });
-        }
-        
-        var saveError = await SaveStateAsync(result.State);
-        return RedirectToPage("GameBoard", new { message = saveError ?? string.Empty });
+        return RedirectToPage("GameBoard", new { message = result.Successful ? string.Empty : result.Error!.Message });
     }
 
+    // Computer-vs-computer games advance one move per page load; the page reloads itself while it is running.
     public async Task CheckForAiMoveAsync()
     {
-        if (CurrentState.GetDifficulty(CurrentState.NextMoveBy) != null)
+        if (Game.PlayerXDifficulty != null)
         {
-            var saveError = await SaveStateAsync(_aiBrain.AiMove(CurrentState));
-            if (saveError != null)
+            var advanced = await _gameService.AdvanceAsync(Game.Id, _currentUser.Id);
+            if (advanced.Successful)
             {
-                Message = saveError;
+                Game = _gameMapper.Map(advanced.Value!.Game)!;
+            }
+            else
+            {
+                Message = advanced.Error!.Message;
             }
         } 
     }
@@ -131,7 +141,7 @@ public class GameBoard : PageModel
     public string DeleteGameToken { get; set; } = string.Empty;
     public async Task<IActionResult> OnPostDeleteAsync()
     {
-        await _gameService.RemoveAsync(DeleteGameId, DeleteGameToken);
+        await _gameService.RemoveForParticipantAsync(DeleteGameId, _currentUser.Id, DeleteGameToken);
         return RedirectToPage("ShowGames");
     }
 
@@ -162,28 +172,15 @@ public class GameBoard : PageModel
             return false;
         }
 
-        var game = await _gameService.GetByIdAsync(gameId);
+        var game = await _gameService.GetSnapshotAsync(gameId, _currentUser.Id,
+            _currentUser.HasPermission("games", Actions.ViewAll));
         if (!game.Successful)
         {
             return false;
         }
 
-        Game = _gameMapper.Map(game.Value)!;
+        Game = _gameMapper.Map(game.Value!.Game)!;
         return true;
-    }
-
-    // Returns an error message when the save fails, e.g. because someone else saved the game first.
-    private async Task<string?> SaveStateAsync(GameState newState)
-    {
-        var saved = await _gameService.UpdateAsync(Game.Id, _gameMapper.Map(Game with { State = newState })!,
-            Game.ConcurrencyToken);
-        if (!saved.Successful)
-        {
-            return saved.Error!.Message;
-        }
-
-        Game = _gameMapper.Map(saved.Value)!;
-        return null;
     }
 
     private async Task<string> PlayerLabelAsync(Guid? userId, EAiDifficulty? difficulty)
